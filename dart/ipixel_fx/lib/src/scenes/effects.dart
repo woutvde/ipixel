@@ -297,3 +297,248 @@ class LavaScene extends SimpleScene {
     }
   }
 }
+
+/// Christmas tree with twinkling baubles, a star on top and falling snow.
+class ChristmasScene extends SimpleScene {
+  ChristmasScene() : super(color: 0xFFD700);
+  @override
+  String get name => 'Christmas';
+  @override
+  double get fps => 10;
+  final _snow = <List<double>>[]; // x,y,speed,phase
+  static const _baubleColors = [0xFF2020, 0xFFD700, 0x2060FF, 0xFF40C0, 0x40FF40];
+
+  @override
+  void init(int width, int height) {
+    for (var i = 0; i < width * height ~/ 24 + 4; i++) {
+      _snow.add([rng.nextDouble() * width, rng.nextDouble() * height, 1.5 + rng.nextDouble() * 3, rng.nextDouble() * 6.28]);
+    }
+  }
+
+  @override
+  void draw(PanelCanvas c, double t, double dt) {
+    c.clear();
+    final cx = c.width ~/ 2;
+    final top = 2, bottom = c.height - 2;
+    final treeH = bottom - top - 1;
+    // tree: stacked triangles of green
+    for (var y = top + 1; y <= bottom; y++) {
+      final half = ((y - top) / treeH * (c.width / 2 - 1)).round();
+      for (var x = cx - half; x <= cx + half; x++) {
+        c.set(x, y, hsv(140, 0.8, 0.35 + 0.25 * ((x + y) % 2)));
+      }
+    }
+    // trunk
+    c.fillRect(cx - 1, bottom + 1, 2, c.height - bottom - 1, rgb(90, 50, 20));
+    // twinkling baubles scattered on the tree
+    for (var i = 0; i < 14; i++) {
+      final by = top + 2 + (i * 7 + 3) % (treeH - 1);
+      final half = ((by - top) / treeH * (c.width / 2 - 1)).round() - 1;
+      if (half < 1) continue;
+      final bx = cx - half + (i * 13 + 5) % (half * 2 + 1);
+      final blink = 0.55 + 0.45 * math.sin(t * 4 + i * 1.3);
+      c.set(bx, by, dim(_baubleColors[i % _baubleColors.length], blink));
+    }
+    // star on top
+    final starK = 0.7 + 0.3 * math.sin(t * 3);
+    c.set(cx, top, dim(color, starK));
+    c.set(cx - 1, top, dim(color, starK * 0.6));
+    c.set(cx + 1, top, dim(color, starK * 0.6));
+    c.set(cx, top - 1, dim(color, starK * 0.6));
+    // snow drifting down with a sine wobble
+    for (final s in _snow) {
+      s[1] += s[2] * dt;
+      if (s[1] >= c.height) {
+        s[0] = rng.nextDouble() * c.width;
+        s[1] = 0;
+      }
+      final sx = (s[0] + math.sin(t * 1.5 + s[3]) * 1.5).round() % c.width;
+      final existing = c.get(sx, s[1].round());
+      if (existing == 0) c.set(sx, s[1].round(), dim(0xFFFFFF, 0.5 + 0.5 * rng.nextDouble()));
+    }
+  }
+}
+
+/// Rockets launch from the bottom and burst into gravity-driven sparks.
+class FireworksScene extends SimpleScene {
+  @override
+  String get name => 'Fireworks';
+  @override
+  double get fps => 15;
+  final _rockets = <List<double>>[]; // x,y,vy,targetY,hue
+  final _sparks = <List<double>>[]; // x,y,vx,vy,life,hue
+  double _nextLaunch = 0.5;
+
+  @override
+  void draw(PanelCanvas c, double t, double dt) {
+    c.fade(0.55);
+    if (t >= _nextLaunch) {
+      _nextLaunch = t + 0.6 + rng.nextDouble() * 1.4;
+      _rockets.add([
+        c.width * 0.15 + rng.nextDouble() * c.width * 0.7,
+        c.height - 1.0,
+        -(c.height * 0.9 + rng.nextDouble() * c.height * 0.6),
+        c.height * (0.15 + rng.nextDouble() * 0.35),
+        rng.nextDouble() * 360,
+      ]);
+    }
+    // rockets rise, then explode
+    for (var i = _rockets.length - 1; i >= 0; i--) {
+      final r = _rockets[i];
+      r[1] += r[2] * dt;
+      r[2] += c.height * 1.2 * dt; // gravity slows the rise
+      c.set(r[0].round(), r[1].round(), 0xFFF0C0);
+      if (r[1] <= r[3] || r[2] >= 0) {
+        for (var k = 0; k < 28; k++) {
+          final a = rng.nextDouble() * math.pi * 2;
+          final sp = 4 + rng.nextDouble() * c.width * 0.35;
+          _sparks.add([r[0], r[1], math.cos(a) * sp, math.sin(a) * sp, 0.8 + rng.nextDouble() * 0.8, r[4]]);
+        }
+        _rockets.removeAt(i);
+      }
+    }
+    // sparks fly outward, fall, and fade
+    for (var i = _sparks.length - 1; i >= 0; i--) {
+      final s = _sparks[i];
+      s[0] += s[2] * dt;
+      s[1] += s[3] * dt;
+      s[3] += c.height * 1.6 * dt;
+      s[2] *= 0.985;
+      s[4] -= dt;
+      if (s[4] <= 0) {
+        _sparks.removeAt(i);
+        continue;
+      }
+      final k = s[4].clamp(0.0, 1.0);
+      c.add(s[0].round(), s[1].round(), dim(hsv(s[5], 0.9), k));
+      if (rng.nextDouble() < 0.3) {
+        c.add((s[0] - s[2] * dt * 2).round(), (s[1] - s[3] * dt * 2).round(), dim(hsv(s[5], 0.9), k * 0.5));
+      }
+    }
+  }
+}
+
+/// Droplets hit a dark pond and send out interfering circular ripples.
+class RippleScene extends SimpleScene {
+  RippleScene() : super(color: 0x30A0FF);
+  @override
+  String get name => 'Ripple';
+  @override
+  double get fps => 12;
+  final _drops = <List<double>>[]; // x,y,startTime
+  double _nextDrop = 0;
+
+  @override
+  void draw(PanelCanvas c, double t, double dt) {
+    c.clear();
+    if (t >= _nextDrop) {
+      _nextDrop = t + 0.4 + rng.nextDouble() * 0.5;
+      _drops.add([rng.nextDouble() * c.width, rng.nextDouble() * c.height, t]);
+    }
+    _drops.removeWhere((d) => t - d[2] > 2.0);
+    final speed = (c.width + c.height) / 6;
+    for (var y = 0; y < c.height; y++) {
+      for (var x = 0; x < c.width; x++) {
+        var v = 0.0;
+        for (final d in _drops) {
+          final age = t - d[2];
+          final dx = x - d[0], dy = y - d[1];
+          final dist = math.sqrt(dx * dx + dy * dy);
+          final band = (dist - age * speed).abs();
+          if (band < 2) {
+            // bright crest with a dimmer trailing ring behind it
+            v += (1 - band / 2) * (1 - age / 2.0);
+            final trail = (dist - age * speed + 3).abs();
+            if (trail < 1.5) v += 0.4 * (1 - trail / 1.5) * (1 - age / 2.0);
+          }
+        }
+        if (v > 0.04) {
+          c.set(x, y, dim(color, v.clamp(0.0, 1.0)));
+        }
+      }
+    }
+  }
+}
+
+/// DVD-screensaver bounce: a glowing block ricochets and changes hue per wall hit.
+class DvdScene extends SimpleScene {
+  @override
+  String get name => 'DVD bounce';
+  @override
+  double get fps => 15;
+  double _x = 0, _y = 0, _vx = 0, _vy = 0, _hue = 0;
+  static const _w = 6, _h = 3;
+
+  @override
+  void init(int width, int height) {
+    _x = width / 2 - _w / 2;
+    _y = height / 2 - _h / 2;
+    _vx = width * 0.55;
+    _vy = height * 0.8;
+    _hue = rng.nextDouble() * 360;
+  }
+
+  @override
+  void draw(PanelCanvas c, double t, double dt) {
+    c.fade(0.7);
+    _x += _vx * dt;
+    _y += _vy * dt;
+    var hit = false;
+    if (_x <= 0 || _x + _w >= c.width) {
+      _vx = -_vx;
+      _x = _x.clamp(0.0, (c.width - _w).toDouble());
+      hit = true;
+    }
+    if (_y <= 0 || _y + _h >= c.height) {
+      _vy = -_vy;
+      _y = _y.clamp(0.0, (c.height - _h).toDouble());
+      hit = true;
+    }
+    if (hit) _hue = (_hue + 47 + rng.nextDouble() * 60) % 360;
+    final col = hsv(_hue, 0.85);
+    c.fillRect(_x.round(), _y.round(), _w, _h, col);
+    c.rect(_x.round(), _y.round(), _w, _h, dim(0xFFFFFF, 0.8));
+  }
+}
+
+/// Meteors streak diagonally across the sky, leaving fading trails.
+class MeteorScene extends SimpleScene {
+  MeteorScene() : super(color: 0xFFF4E0);
+  @override
+  String get name => 'Meteors';
+  @override
+  double get fps => 15;
+  final _meteors = <List<double>>[]; // x,y,vx,vy,life
+  double _nextSpawn = 0.3;
+
+  @override
+  void draw(PanelCanvas c, double t, double dt) {
+    c.fade(0.75);
+    if (t >= _nextSpawn) {
+      _nextSpawn = t + 0.15 + rng.nextDouble() * 0.5;
+      final fromLeft = rng.nextDouble() < 0.5;
+      final speed = c.width * (0.5 + rng.nextDouble() * 0.5);
+      _meteors.add([
+        fromLeft ? -2.0 : c.width + 2.0,
+        rng.nextDouble() * c.height * 0.4,
+        fromLeft ? speed : -speed,
+        speed * (0.25 + rng.nextDouble() * 0.35),
+        1.6 + rng.nextDouble(),
+      ]);
+    }
+    for (var i = _meteors.length - 1; i >= 0; i--) {
+      final m = _meteors[i];
+      final px = m[0], py = m[1];
+      m[0] += m[2] * dt;
+      m[1] += m[3] * dt;
+      m[4] -= dt;
+      if (m[4] <= 0 || m[0] < -4 || m[0] > c.width + 4 || m[1] > c.height + 2) {
+        _meteors.removeAt(i);
+        continue;
+      }
+      final k = (m[4] / 2.6).clamp(0.0, 1.0);
+      c.line(px.round(), py.round(), m[0].round(), m[1].round(), dim(color, k));
+      c.set(m[0].round(), m[1].round(), dim(0xFFFFFF, k));
+    }
+  }
+}
