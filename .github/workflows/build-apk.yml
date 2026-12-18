@@ -35,6 +35,8 @@ jobs:
 
       - name: Build release APK
         working-directory: dart/ipixel_app
+        env:
+          GRADLE_OPTS: '-Dorg.gradle.jvmargs="-Xmx2g -XX:MaxMetaspaceSize=512m -XX:ReservedCodeCacheSize=64m -XX:+UseSerialGC"'
         run: flutter build apk --release
 
       - name: Upload APK
