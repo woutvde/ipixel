@@ -298,7 +298,7 @@ class LavaScene extends SimpleScene {
   }
 }
 
-/// Christmas tree with twinkling baubles, a star on top and falling snow.
+/// Christmas trees with twinkling baubles, stars, snowy ground and falling snow.
 class ChristmasScene extends SimpleScene {
   ChristmasScene() : super(color: 0xFFD700);
   @override
@@ -307,6 +307,12 @@ class ChristmasScene extends SimpleScene {
   double get fps => 10;
   final _snow = <List<double>>[]; // x,y,speed,phase
   static const _baubleColors = [0xFF2020, 0xFFD700, 0x2060FF, 0xFF40C0, 0x40FF40];
+  static const _landscapeTrees = [
+    (0.18, 0.65, 0.85, 0),
+    (0.50, 0.95, 1.00, 1),
+    (0.82, 0.75, 0.90, 2),
+  ];
+  static const _singleTree = [(0.50, 0.90, 1.00, 0)];
 
   @override
   void init(int width, int height) {
@@ -318,34 +324,49 @@ class ChristmasScene extends SimpleScene {
   @override
   void draw(PanelCanvas c, double t, double dt) {
     c.clear();
-    final cx = c.width ~/ 2;
-    final top = 2, bottom = c.height - 2;
-    final treeH = bottom - top - 1;
-    // tree: stacked triangles of green
-    for (var y = top + 1; y <= bottom; y++) {
-      final half = ((y - top) / treeH * (c.width / 2 - 1)).round();
-      for (var x = cx - half; x <= cx + half; x++) {
-        c.set(x, y, hsv(140, 0.8, 0.35 + 0.25 * ((x + y) % 2)));
+    final groundY = c.height - 2;
+    for (var x = 0; x < c.width; x++) {
+      c.set(x, groundY, hsv(205, 0.25, 0.75 + 0.15 * (x % 2)));
+      c.set(x, groundY + 1, hsv(215, 0.35, 0.45));
+      if (x % 4 != 0) c.set(x, groundY - 1, dim(0xC0D8E8, 0.45));
+    }
+    final trees = c.width >= 32 ? _landscapeTrees : _singleTree;
+    final maxTreeHeight = math.max(3, groundY - 2);
+    for (final tree in trees) {
+      final cx = (c.width * tree.$1).round();
+      final treeHeight = math.max(3, (maxTreeHeight * tree.$2).round());
+      final bottom = groundY - 2;
+      final top = bottom - treeHeight + 1;
+      final halfWidth = math.max(2, math.min(c.width ~/ 8, (treeHeight * 0.42 * tree.$3).round()));
+      int halfAt(int y) => ((y - top) / (treeHeight - 1) * halfWidth).round();
+      for (var y = top; y <= bottom; y++) {
+        final half = halfAt(y);
+        for (var x = cx - half; x <= cx + half; x++) {
+          final edge = half > 0 && (x == cx - half || x == cx + half);
+          final snowyEdge = edge && (y + tree.$4) % 3 == 0;
+          c.set(x, y, snowyEdge ? dim(0xD8F0FF, 0.75) : hsv(140, 0.85, 0.32 + 0.18 * ((x + y) % 2)));
+        }
+      }
+      c.set(cx, groundY - 1, rgb(100, 60, 30));
+      if (halfWidth >= 5) c.set(cx + 1, groundY - 1, rgb(100, 60, 30));
+      final ornamentCount = math.max(2, treeHeight ~/ 3);
+      for (var i = 0; i < ornamentCount; i++) {
+        final oy = top + 1 + (i * 3 + tree.$4) % (treeHeight - 2);
+        final half = halfAt(oy) - 1;
+        if (half < 1) continue;
+        final ox = cx - half + (i * 5 + tree.$4 * 2) % (half * 2 + 1);
+        final blink = 0.55 + 0.45 * math.sin(t * 4 + i * 1.3 + tree.$4);
+        c.set(ox, oy, dim(_baubleColors[(i + tree.$4) % _baubleColors.length], blink));
+      }
+      final starY = top - 1;
+      final starK = 0.8 + 0.2 * math.sin(t * 3 + tree.$4);
+      c.set(cx, starY, dim(color, starK));
+      if (halfWidth >= 3 && starY > 0) {
+        c.set(cx - 1, starY, dim(color, starK * 0.65));
+        c.set(cx + 1, starY, dim(color, starK * 0.65));
+        c.set(cx, starY - 1, dim(color, starK * 0.65));
       }
     }
-    // trunk
-    c.fillRect(cx - 1, bottom + 1, 2, c.height - bottom - 1, rgb(90, 50, 20));
-    // twinkling baubles scattered on the tree
-    for (var i = 0; i < 14; i++) {
-      final by = top + 2 + (i * 7 + 3) % (treeH - 1);
-      final half = ((by - top) / treeH * (c.width / 2 - 1)).round() - 1;
-      if (half < 1) continue;
-      final bx = cx - half + (i * 13 + 5) % (half * 2 + 1);
-      final blink = 0.55 + 0.45 * math.sin(t * 4 + i * 1.3);
-      c.set(bx, by, dim(_baubleColors[i % _baubleColors.length], blink));
-    }
-    // star on top
-    final starK = 0.7 + 0.3 * math.sin(t * 3);
-    c.set(cx, top, dim(color, starK));
-    c.set(cx - 1, top, dim(color, starK * 0.6));
-    c.set(cx + 1, top, dim(color, starK * 0.6));
-    c.set(cx, top - 1, dim(color, starK * 0.6));
-    // snow drifting down with a sine wobble
     for (final s in _snow) {
       s[1] += s[2] * dt;
       if (s[1] >= c.height) {
