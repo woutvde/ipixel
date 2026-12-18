@@ -28,7 +28,7 @@ class _FunPageState extends State<FunPage> with RunAction {
   String _text = 'HELLO';
   String _style = 'rainbow';
   bool _auto = false;
-  Duration _storeDuration = const Duration(seconds: 4);
+  Duration? _loopDuration;
   final _textCtrl = TextEditingController(text: 'HELLO');
   Timer? _fpsTimer;
   double _speed = 1, _brightness = 1;
@@ -36,7 +36,7 @@ class _FunPageState extends State<FunPage> with RunAction {
 
   Session get s => widget.session;
   LivePlayer get player => s.player;
-  bool get _canStore => _current != null && _current!.group == 'Effects' && !_current!.interactive;
+  bool get _canStore => _current != null && _current!.group == 'Effects' && _loopDuration != null;
 
   @override
   void initState() {
@@ -69,7 +69,10 @@ class _FunPageState extends State<FunPage> with RunAction {
     final scene = e.create();
     _applyParams(scene);
     await player.play(scene);
-    setState(() => _current = e);
+    setState(() {
+      _current = e;
+      _loopDuration = scene.loopDuration;
+    });
   }
 
   void _applyParams(Scene scene) {
@@ -84,7 +87,6 @@ class _FunPageState extends State<FunPage> with RunAction {
     final scene = entry.create();
     _applyParams(scene);
     final slot = s.store.nextSlot();
-    final duration = _storeDuration;
     final speed = _speed;
     final brightness = _brightness;
     await run('Store ${entry.name} in slot $slot', () async {
@@ -94,7 +96,6 @@ class _FunPageState extends State<FunPage> with RunAction {
         scene,
         s.panel.width,
         s.panel.height,
-        duration: duration,
         speed: speed,
         brightness: brightness,
         onProgress: (v) => onProgress(v * 0.5),
@@ -106,7 +107,7 @@ class _FunPageState extends State<FunPage> with RunAction {
         save: true,
         onProgress: (v) => onProgress(0.5 + v * 0.5),
       );
-      await s.store.add(Program(slot: slot, name: '${entry.name} · ${duration.inSeconds}s loop', kind: 'gif'));
+      await s.store.add(Program(slot: slot, name: '${entry.name} · seamless loop', kind: 'gif'));
       return r;
     });
     if (mounted) setState(() => s.fps = 0);
@@ -116,6 +117,7 @@ class _FunPageState extends State<FunPage> with RunAction {
     await player.stop();
     setState(() {
       _current = null;
+      _loopDuration = null;
       _preview = null;
     });
   }
@@ -227,20 +229,14 @@ class _FunPageState extends State<FunPage> with RunAction {
               icon: const Icon(Icons.save_outlined),
               label: const Text('Store effect on panel'),
             ),
-            Text('Slot ${s.store.nextSlot()} · fixed GIF loop · settings baked in',
+            Text('Slot ${s.store.nextSlot()} · perfect seamless loop · settings baked in',
                 style: Theme.of(context).textTheme.bodySmall),
           ]),
-          const SizedBox(height: 8),
-          Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            const Text('Loop duration'),
-            for (final seconds in [2, 4, 8])
-              ChoiceChip(
-                label: Text('${seconds}s'),
-                selected: _storeDuration.inSeconds == seconds,
-                onSelected: busy ? null : (_) => setState(() => _storeDuration = Duration(seconds: seconds)),
-              ),
-          ]),
           statusBar(context),
+        ] else if (_current?.group == 'Effects') ...[
+          const SizedBox(height: 12),
+          Text('Live only · this effect has no exact loop',
+              style: Theme.of(context).textTheme.bodySmall),
         ],
         const Divider(height: 24),
         Wrap(spacing: 6, children: [

@@ -5,17 +5,21 @@ import '../scene.dart';
 
 /// Classic sine plasma.
 class PlasmaScene extends SimpleScene {
+  static const _loopSeconds = 8.0;
   @override
   String get name => 'Plasma';
   @override
+  Duration? get loopDuration => const Duration(seconds: 8);
+  @override
   void draw(PanelCanvas c, double t, double dt) {
+    final phase = math.pi * 2 * (t % _loopSeconds) / _loopSeconds;
     for (var y = 0; y < c.height; y++) {
       for (var x = 0; x < c.width; x++) {
-        final v = math.sin(x / 6 + t) +
-            math.sin((y / 4 + t * 0.7)) +
-            math.sin((x + y) / 8 + t * 1.3) +
-            math.sin(math.sqrt(x * x + y * y) / 5 - t);
-        c.set(x, y, hsv((v + 4) / 8 * 360 + t * 20));
+        final v = math.sin(x / 6 + phase) +
+            math.sin(y / 4 + phase) +
+            math.sin((x + y) / 8 + phase) +
+            math.sin(math.sqrt(x * x + y * y) / 5 - phase);
+        c.set(x, y, hsv((v + 4) / 8 * 360 + phase * 180 / math.pi));
       }
     }
   }
@@ -96,6 +100,8 @@ class MatrixScene extends SimpleScene {
 class RainbowScene extends SimpleScene {
   @override
   String get name => 'Rainbow';
+  @override
+  Duration? get loopDuration => const Duration(seconds: 3);
   @override
   void draw(PanelCanvas c, double t, double dt) {
     for (var y = 0; y < c.height; y++) {
@@ -278,13 +284,17 @@ class LifeScene extends SimpleScene {
 
 /// Lava lamp made of metaballs.
 class LavaScene extends SimpleScene {
+  static const _loopSeconds = 8.0;
   @override
   String get name => 'Lava lamp';
   @override
+  Duration? get loopDuration => const Duration(seconds: 8);
+  @override
   void draw(PanelCanvas c, double t, double dt) {
+    final phase = math.pi * 2 * (t % _loopSeconds) / _loopSeconds;
     final blobs = [
       for (var i = 0; i < 4; i++)
-        (c.width / 2 + math.sin(t * 0.6 + i * 1.7) * c.width / 2.5, c.height / 2 + math.cos(t * 0.8 + i * 2.1) * c.height / 2.5)
+        (c.width / 2 + math.sin(phase + i * 1.7) * c.width / 2.5, c.height / 2 + math.cos(phase + i * 2.1) * c.height / 2.5)
     ];
     for (var y = 0; y < c.height; y++) {
       for (var x = 0; x < c.width; x++) {
@@ -300,12 +310,15 @@ class LavaScene extends SimpleScene {
 
 /// Christmas trees with twinkling baubles, stars, snowy ground and falling snow.
 class ChristmasScene extends SimpleScene {
+  static const _loopSeconds = 4.0;
   ChristmasScene() : super(color: 0xFFD700);
   @override
   String get name => 'Christmas';
   @override
   double get fps => 10;
-  final _snow = <List<double>>[]; // x,y,speed,phase
+  @override
+  Duration? get loopDuration => const Duration(seconds: 4);
+  final _snow = <List<double>>[]; // x,y,cycles,phase,brightness
   static const _baubleColors = [0xFF2020, 0xFFD700, 0x2060FF, 0xFF40C0, 0x40FF40];
   static const _landscapeTrees = [
     (0.18, 0.65, 0.85, 0),
@@ -316,13 +329,24 @@ class ChristmasScene extends SimpleScene {
 
   @override
   void init(int width, int height) {
+    _snow.clear();
     for (var i = 0; i < width * height ~/ 24 + 4; i++) {
-      _snow.add([rng.nextDouble() * width, rng.nextDouble() * height, 1.5 + rng.nextDouble() * 3, rng.nextDouble() * 6.28]);
+      final speed = 1.5 + rng.nextDouble() * 3;
+      final cycles = (speed * _loopSeconds / height).round().clamp(1, 1000);
+      _snow.add([
+        rng.nextDouble() * width,
+        rng.nextDouble() * height,
+        cycles.toDouble(),
+        rng.nextDouble() * 6.28,
+        0.5 + rng.nextDouble() * 0.5,
+      ]);
     }
   }
 
   @override
   void draw(PanelCanvas c, double t, double dt) {
+    final loopT = t % _loopSeconds;
+    final phase = math.pi * 2 * loopT / _loopSeconds;
     c.clear();
     final groundY = c.height - 2;
     for (var x = 0; x < c.width; x++) {
@@ -355,11 +379,11 @@ class ChristmasScene extends SimpleScene {
         final half = halfAt(oy) - 1;
         if (half < 1) continue;
         final ox = cx - half + (i * 5 + tree.$4 * 2) % (half * 2 + 1);
-        final blink = 0.55 + 0.45 * math.sin(t * 4 + i * 1.3 + tree.$4);
+        final blink = 0.55 + 0.45 * math.sin(phase * 2 + i * 1.3 + tree.$4);
         c.set(ox, oy, dim(_baubleColors[(i + tree.$4) % _baubleColors.length], blink));
       }
       final starY = top - 1;
-      final starK = 0.8 + 0.2 * math.sin(t * 3 + tree.$4);
+      final starK = 0.8 + 0.2 * math.sin(phase * 2 + tree.$4);
       c.set(cx, starY, dim(color, starK));
       if (halfWidth >= 3 && starY > 0) {
         c.set(cx - 1, starY, dim(color, starK * 0.65));
@@ -368,14 +392,10 @@ class ChristmasScene extends SimpleScene {
       }
     }
     for (final s in _snow) {
-      s[1] += s[2] * dt;
-      if (s[1] >= c.height) {
-        s[0] = rng.nextDouble() * c.width;
-        s[1] = 0;
-      }
-      final sx = (s[0] + math.sin(t * 1.5 + s[3]) * 1.5).round() % c.width;
-      final existing = c.get(sx, s[1].round());
-      if (existing == 0) c.set(sx, s[1].round(), dim(0xFFFFFF, 0.5 + 0.5 * rng.nextDouble()));
+      final y = (s[1] + loopT / _loopSeconds * s[2] * c.height) % c.height;
+      final sx = (s[0] + math.sin(phase + s[3]) * 1.5).round() % c.width;
+      final existing = c.get(sx, y.round());
+      if (existing == 0) c.set(sx, y.round(), dim(0xFFFFFF, s[4]));
     }
   }
 }
