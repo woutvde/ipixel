@@ -5,12 +5,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:ipixel_fx/ipixel_fx.dart';
 
+import '../programs_store.dart';
 import '../session.dart';
 import 'common.dart';
 import 'pixels.dart';
 
 /// Launcher for the live effects engine: clocks, effects, signs, widgets and games.
-/// The app renders every frame and streams it; nothing here needs firmware support.
+/// Effects can also be recorded as GIF programs stored on the panel.
 class FunPage extends StatefulWidget {
   final Session session;
   final bool active;
@@ -19,7 +20,7 @@ class FunPage extends StatefulWidget {
   State<FunPage> createState() => _FunPageState();
 }
 
-class _FunPageState extends State<FunPage> {
+class _FunPageState extends State<FunPage> with RunAction {
   String _group = sceneGroups.first;
   SceneEntry? _current;
   ui.Image? _preview;
@@ -27,6 +28,7 @@ class _FunPageState extends State<FunPage> {
   String _text = 'HELLO';
   String _style = 'rainbow';
   bool _auto = false;
+  Duration _storeDuration = const Duration(seconds: 4);
   final _textCtrl = TextEditingController(text: 'HELLO');
   Timer? _fpsTimer;
   double _speed = 1, _brightness = 1;
@@ -34,6 +36,7 @@ class _FunPageState extends State<FunPage> {
 
   Session get s => widget.session;
   LivePlayer get player => s.player;
+  bool get _canStore => _current != null && _current!.group == 'Effects' && !_current!.interactive;
 
   @override
   void initState() {
@@ -61,6 +64,7 @@ class _FunPageState extends State<FunPage> {
   }
 
   Future<void> _play(SceneEntry e) async {
+    if (busy) return;
     await s.mic.stop();
     final scene = e.create();
     _applyParams(scene);
@@ -73,6 +77,39 @@ class _FunPageState extends State<FunPage> {
     scene.setParam('text', _text);
     scene.setParam('style', _style);
     scene.setParam('auto', _auto);
+  }
+
+  Future<void> _store() async {
+    final entry = _current!;
+    final scene = entry.create();
+    _applyParams(scene);
+    final slot = s.store.nextSlot();
+    final duration = _storeDuration;
+    final speed = _speed;
+    final brightness = _brightness;
+    await run('Store ${entry.name} in slot $slot', () async {
+      await s.stopLive();
+      if (mounted) setState(() => status = 'Recording ${entry.name}…');
+      final gif = await recordSceneGif(
+        scene,
+        s.panel.width,
+        s.panel.height,
+        duration: duration,
+        speed: speed,
+        brightness: brightness,
+        onProgress: (v) => onProgress(v * 0.5),
+      );
+      if (mounted) setState(() => status = 'Uploading ${(gif.length / 1024).round()} KB…');
+      final r = await s.device.uploadGif(
+        gif,
+        slot: slot,
+        save: true,
+        onProgress: (v) => onProgress(0.5 + v * 0.5),
+      );
+      await s.store.add(Program(slot: slot, name: '${entry.name} · ${duration.inSeconds}s loop', kind: 'gif'));
+      return r;
+    });
+    if (mounted) setState(() => s.fps = 0);
   }
 
   Future<void> _stop() async {
@@ -113,7 +150,8 @@ class _FunPageState extends State<FunPage> {
           Expanded(
               child: Text(_current == null ? 'Pick something below' : '${_current!.name} · ${s.fps.toStringAsFixed(1)} fps',
                   style: Theme.of(context).textTheme.titleSmall)),
-          if (_current != null) FilledButton.tonalIcon(onPressed: _stop, icon: const Icon(Icons.stop), label: const Text('Stop')),
+          if (_current != null)
+            FilledButton.tonalIcon(onPressed: busy ? null : _stop, icon: const Icon(Icons.stop), label: const Text('Stop')),
         ]),
         if (_current?.interactive ?? false) ...[
           const SizedBox(height: 8),
@@ -181,9 +219,33 @@ class _FunPageState extends State<FunPage> {
             ]),
           ],
         ],
+        if (_canStore) ...[
+          const SizedBox(height: 12),
+          Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            FilledButton.tonalIcon(
+              onPressed: busy ? null : _store,
+              icon: const Icon(Icons.save_outlined),
+              label: const Text('Store effect on panel'),
+            ),
+            Text('Slot ${s.store.nextSlot()} · fixed GIF loop · settings baked in',
+                style: Theme.of(context).textTheme.bodySmall),
+          ]),
+          const SizedBox(height: 8),
+          Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            const Text('Loop duration'),
+            for (final seconds in [2, 4, 8])
+              ChoiceChip(
+                label: Text('${seconds}s'),
+                selected: _storeDuration.inSeconds == seconds,
+                onSelected: busy ? null : (_) => setState(() => _storeDuration = Duration(seconds: seconds)),
+              ),
+          ]),
+          statusBar(context),
+        ],
         const Divider(height: 24),
         Wrap(spacing: 6, children: [
-          for (final g in sceneGroups) ChoiceChip(label: Text(g), selected: _group == g, onSelected: (_) => setState(() => _group = g)),
+          for (final g in sceneGroups)
+            ChoiceChip(label: Text(g), selected: _group == g, onSelected: busy ? null : (_) => setState(() => _group = g)),
         ]),
         const SizedBox(height: 8),
         Wrap(spacing: 8, runSpacing: 8, children: [
@@ -192,7 +254,7 @@ class _FunPageState extends State<FunPage> {
               avatar: Icon(e.interactive ? Icons.sports_esports : Icons.play_arrow, size: 16),
               label: Text(e.name),
               backgroundColor: _current == e ? Theme.of(context).colorScheme.primaryContainer : null,
-              onPressed: () => _play(e),
+              onPressed: busy ? null : () => _play(e),
             ),
         ]),
       ]);

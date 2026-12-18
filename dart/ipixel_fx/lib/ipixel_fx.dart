@@ -12,6 +12,7 @@ export 'src/fonts.dart';
 export 'src/icons.dart';
 export 'src/scene.dart';
 export 'src/player.dart';
+export 'src/recorder.dart';
 export 'src/catalog.dart';
 export 'src/scenes/effects.dart';
 export 'src/scenes/clocks.dart';
