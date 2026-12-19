@@ -97,8 +97,6 @@ void main() {
     await tester.scrollUntilVisible(find.text('Store effect on panel'), 200);
     await tester.pump();
     expect(find.text('Store effect on panel'), findsOneWidget);
-    await tester.tap(find.text('2s'));
-    await tester.pump();
     await tester.tap(find.text('Store effect on panel'));
     await tester.pump();
     for (var i = 0; i < 200 && session.store.programs.isEmpty; i++) {
@@ -110,9 +108,18 @@ void main() {
     debugPrint('STATUS: $status');
     expect(session.store.programs, hasLength(1));
     expect(session.store.programs.single.kind, 'gif');
-    expect(session.store.programs.single.name, 'Plasma · 2s loop');
+    expect(session.store.programs.single.name, 'Plasma · seamless loop');
     expect(status, contains('done'));
     expect(link.writes.any((w) => w.length >= 4 && w[2] == 0x03 && w[3] == 0), isTrue);
+    await tester.scrollUntilVisible(find.text('Fire'), 200);
+    await tester.tap(find.text('Fire'));
+    await tester.pump();
+    for (var i = 0; i < 20 && !session.player.running; i++) {
+      await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 50)));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(find.text('Live only · this effect has no exact loop'), findsOneWidget);
+    await tester.runAsync(() => session.dispose());
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
   });

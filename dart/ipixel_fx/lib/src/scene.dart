@@ -11,6 +11,8 @@ abstract class Scene {
   /// Preferred frame rate. The player drops to what the link can carry.
   double get fps => 8;
 
+  Duration? get loopDuration => null;
+
   /// Called once with the panel size before the first frame.
   void init(int width, int height) {}
 
