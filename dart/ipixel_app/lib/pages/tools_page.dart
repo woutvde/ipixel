@@ -29,9 +29,25 @@ class _ToolsPageState extends State<ToolsPage> with RunAction {
   Session get s => widget.session;
   IPixelDevice get d => s.device;
 
+  @override
+  void dispose() {
+    _pwd.dispose();
+    super.dispose();
+  }
+
   String _opt(bool? r) => r == null ? 'sent (this panel sends no ack for it)' : r ? 'ok ✓' : 'rejected';
 
   Future<void> _prep() => s.stopLive();
+
+  Future<bool> _verifyPassword() async {
+    await _prep();
+    return d.verifyPassword(_pwd.text);
+  }
+
+  Future<bool> _changePassword(bool enable) async {
+    await _prep();
+    return d.setPassword(enable, _pwd.text);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -96,7 +112,10 @@ class _ToolsPageState extends State<ToolsPage> with RunAction {
               }), child: const Text('Show')),
           OutlinedButton(onPressed: () {
             setState(() => _s1 = _s2 = 0);
-            run('Scoreboard reset', () async => _opt(await d.scoreboard(0, 0)));
+            run('Scoreboard reset', () async {
+              await _prep();
+              return _opt(await d.scoreboard(0, 0));
+            });
           }, child: const Text('Reset')),
         ]),
       ]),
@@ -113,17 +132,19 @@ class _ToolsPageState extends State<ToolsPage> with RunAction {
         for (var i = 0; i < _schedules.length; i++)
           ListTile(
             dense: true,
-            title: Text('${_schedules[i].on ? 'ON' : 'OFF'} at ${_schedules[i].hour.toString().padLeft(2, '0')}:${_schedules[i].minute.toString().padLeft(2, '0')}'),
+            title: Text('${_schedules[i].index + 1}. ${_schedules[i].on ? 'ON' : 'OFF'} at ${_schedules[i].hour.toString().padLeft(2, '0')}:${_schedules[i].minute.toString().padLeft(2, '0')}'),
             subtitle: dayPicker(_schedules[i].days, (v) => setState(() => _schedules[i].days = v)),
             trailing: Wrap(children: [
-              IconButton(icon: const Icon(Icons.send), onPressed: () => run('Schedule ${i + 1}', () async {
+              IconButton(icon: const Icon(Icons.send), onPressed: () => run('Schedule ${_schedules[i].index + 1}', () async {
                     final e = _schedules[i];
-                    return d.schedule(index: i, on: e.on, hour: e.hour, minute: e.minute, days: e.days);
+                    await _prep();
+                    return d.schedule(index: e.index, on: e.on, hour: e.hour, minute: e.minute, days: e.days);
                   })),
-              IconButton(icon: const Icon(Icons.delete_outline), onPressed: () => run('Disable schedule ${i + 1}', () async {
+              IconButton(icon: const Icon(Icons.delete_outline), onPressed: () => run('Disable schedule ${_schedules[i].index + 1}', () async {
                     final e = _schedules[i];
-                    final r = await d.schedule(index: i, on: e.on, hour: e.hour, minute: e.minute, days: e.days, enabled: false);
-                    setState(() => _schedules.removeAt(i));
+                    await _prep();
+                    final r = await d.schedule(index: e.index, on: e.on, hour: e.hour, minute: e.minute, days: e.days, enabled: false);
+                    if (r && mounted) setState(() => _schedules.removeAt(i));
                     return r;
                   })),
             ]),
@@ -173,14 +194,23 @@ class _ToolsPageState extends State<ToolsPage> with RunAction {
       ]),
       ExpansionTile(title: const Text('Panel'), children: [
         Text('Brightness ${_brightness.round()}%'),
-        Slider(value: _brightness, max: 100, divisions: 20, onChanged: (v) => setState(() => _brightness = v), onChangeEnd: (v) => run('Brightness', () => d.brightness(v.round()))),
+        Slider(value: _brightness, max: 100, divisions: 20, onChanged: (v) => setState(() => _brightness = v), onChangeEnd: (v) => run('Brightness', () async {
+              await _prep();
+              return d.brightness(v.round());
+            })),
         SwitchListTile(title: const Text('Screen on'), value: _on, onChanged: (v) {
           setState(() => _on = v);
-          run('Power', () => d.power(v));
+          run('Power', () async {
+            await _prep();
+            return d.power(v);
+          });
         }),
         SwitchListTile(title: const Text('Upside down'), value: _flipped, onChanged: (v) {
           setState(() => _flipped = v);
-          run('Flip', () => d.upsideDown(v));
+          run('Flip', () async {
+            await _prep();
+            return d.upsideDown(v);
+          });
         }),
         ListTile(
           leading: const Icon(Icons.info_outline),
@@ -193,9 +223,9 @@ class _ToolsPageState extends State<ToolsPage> with RunAction {
         TextField(controller: _pwd, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Digits', border: OutlineInputBorder(), isDense: true)),
         const SizedBox(height: 8),
         Wrap(spacing: 8, children: [
-          OutlinedButton(onPressed: () => run('Verify', () => d.verifyPassword(_pwd.text)), child: const Text('Verify')),
-          OutlinedButton(onPressed: () => _confirm('Set password ${_pwd.text}?', () => run('Set password', () => d.setPassword(true, _pwd.text))), child: const Text('Set')),
-          OutlinedButton(onPressed: () => _confirm('Remove the password?', () => run('Remove password', () => d.setPassword(false, _pwd.text))), child: const Text('Remove')),
+          OutlinedButton(onPressed: () => run('Verify', _verifyPassword), child: const Text('Verify')),
+          OutlinedButton(onPressed: () => _confirm('Set password ${_pwd.text}?', () => run('Set password', () => _changePassword(true))), child: const Text('Set')),
+          OutlinedButton(onPressed: () => _confirm('Remove the password?', () => run('Remove password', () => _changePassword(false))), child: const Text('Remove')),
         ]),
       ]),
       const SizedBox(height: 24),
@@ -213,8 +243,12 @@ class _ToolsPageState extends State<ToolsPage> with RunAction {
 
   Future<void> _addSchedule(bool on) async {
     final t = await showTimePicker(context: context, initialTime: const TimeOfDay(hour: 8, minute: 0));
-    if (t == null) return;
-    setState(() => _schedules.add(_Sched(on, t.hour, t.minute)));
+    if (t == null || !mounted) return;
+    final used = _schedules.map((e) => e.index).toSet();
+    var index = 0;
+    while (used.contains(index)) index++;
+    if (index >= 10) return;
+    setState(() => _schedules.add(_Sched(index, on, t.hour, t.minute)));
   }
 
   Future<void> _confirm(String q, VoidCallback yes) async {
@@ -229,8 +263,9 @@ class _ToolsPageState extends State<ToolsPage> with RunAction {
 }
 
 class _Sched {
+  final int index;
   bool on;
   int hour, minute;
   List<bool> days = List.filled(7, true);
-  _Sched(this.on, this.hour, this.minute);
+  _Sched(this.index, this.on, this.hour, this.minute);
 }

@@ -34,13 +34,14 @@ class IPixelApp extends StatelessWidget {
 // ---------------------------------------------------------------- connect
 
 class ConnectPage extends StatefulWidget {
-  const ConnectPage({super.key});
+  final DisplayFinder? finder;
+  const ConnectPage({super.key, this.finder});
   @override
   State<ConnectPage> createState() => _ConnectPageState();
 }
 
 class _ConnectPageState extends State<ConnectPage> {
-  final _finder = DisplayFinder();
+  late final _finder = widget.finder ?? DisplayFinder();
   List<FoundDisplay> _results = [];
   StreamSubscription? _scanSub, _stateSub;
   bool? _on;
@@ -72,9 +73,10 @@ class _ConnectPageState extends State<ConnectPage> {
   Future<void> _open(FoundDisplay r) async {
     setState(() => _connecting = r.id);
     Session? session;
+    IPixelDevice? dev;
     try {
       final link = await _finder.connect(r);
-      final dev = IPixelDevice(link, log: debugPrint);
+      dev = IPixelDevice(link, log: debugPrint);
       await dev.handshake(cid: r.advert?.cid, pid: r.advert?.pid);
       session = Session(dev, r.name);
       await session.store.load();
@@ -82,14 +84,20 @@ class _ConnectPageState extends State<ConnectPage> {
       if (!mounted) return;
       await Navigator.of(context).push(MaterialPageRoute(builder: (_) => DeviceHome(session: session!)));
     } catch (e) {
-      setState(() => _error = 'Connection failed: $e');
+      if (mounted) setState(() => _error = 'Connection failed: $e');
     } finally {
       await BackgroundMode.stop();
       try {
-        await session?.dispose();
+        if (session != null) {
+          await session.dispose();
+        } else {
+          await dev?.close();
+        }
       } catch (_) {}
-      if (mounted) setState(() => _connecting = null);
-      _scan();
+      if (mounted) {
+        setState(() => _connecting = null);
+        _scan();
+      }
     }
   }
 

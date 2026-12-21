@@ -19,15 +19,22 @@ class FbpLink implements BleLink {
 
   static Future<FbpLink> connect(BluetoothDevice device) async {
     await device.connect(mtu: 512, timeout: const Duration(seconds: 15));
-    final services = await device.discoverServices();
-    final svc = services.firstWhere((s) => s.uuid == _g(IPixelUuids.service),
-        orElse: () => throw IPixelException('service 0xFA not found'));
-    BluetoothCharacteristic ch(String u) => svc.characteristics.firstWhere((c) => c.uuid == _g(u));
-    final link = FbpLink._(device, ch(IPixelUuids.write), ch(IPixelUuids.notify));
-    link._sub = link._notify.onValueReceived.listen((v) => link._ctrl.add(Uint8List.fromList(v)));
-    device.cancelWhenDisconnected(link._sub!);
-    await link._notify.setNotifyValue(true);
-    return link;
+    try {
+      final services = await device.discoverServices();
+      final svc = services.firstWhere((s) => s.uuid == _g(IPixelUuids.service),
+          orElse: () => throw IPixelException('service 0xFA not found'));
+      BluetoothCharacteristic ch(String u) => svc.characteristics.firstWhere((c) => c.uuid == _g(u));
+      final link = FbpLink._(device, ch(IPixelUuids.write), ch(IPixelUuids.notify));
+      link._sub = link._notify.onValueReceived.listen((v) => link._ctrl.add(Uint8List.fromList(v)));
+      device.cancelWhenDisconnected(link._sub!);
+      await link._notify.setNotifyValue(true);
+      return link;
+    } catch (_) {
+      try {
+        await device.disconnect();
+      } catch (_) {}
+      rethrow;
+    }
   }
 
   /// Scan for displays by name prefix / manufacturer data.

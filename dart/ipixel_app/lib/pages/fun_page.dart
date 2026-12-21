@@ -51,6 +51,8 @@ class _FunPageState extends State<FunPage> with RunAction {
     HardwareKeyboard.instance.removeHandler(_onKey);
     s.frameListeners.remove(_onFrame);
     _fpsTimer?.cancel();
+    _textCtrl.dispose();
+    _preview?.dispose();
     super.dispose();
   }
 
@@ -59,7 +61,14 @@ class _FunPageState extends State<FunPage> with RunAction {
     _previewBusy = true;
     ui.decodeImageFromPixels(rgbToRgba(c.rgbBytes, c.width, c.height), c.width, c.height, ui.PixelFormat.rgba8888, (im) {
       _previewBusy = false;
-      if (mounted) setState(() => _preview = im);
+      if (!mounted) {
+        im.dispose();
+        return;
+      }
+      setState(() {
+        _preview?.dispose();
+        _preview = im;
+      });
     });
   }
 

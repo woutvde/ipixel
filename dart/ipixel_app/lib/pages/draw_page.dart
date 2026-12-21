@@ -26,7 +26,7 @@ class _DrawPageState extends State<DrawPage> with RunAction {
   Color _color = Colors.red;
   DrawTool _tool = DrawTool.pen;
   bool _live = false;
-  final _pending = <(int, int)>[];
+  final _pending = <_DrawOp>[];
   Timer? _flush;
   int? _lastX, _lastY;
 
@@ -83,20 +83,23 @@ class _DrawPageState extends State<DrawPage> with RunAction {
     }
     setState(() {});
     if (_live) {
-      _pending.addAll(pts);
+      final moveType = _tool == DrawTool.eraser ? 4 : 0;
+      if (_pending.isNotEmpty && _pending.last.color == col && _pending.last.moveType == moveType &&
+          _pending.last.points.length + pts.length <= 120) {
+        _pending.last.points.addAll(pts);
+      } else {
+        _pending.add(_DrawOp(col, moveType, pts));
+      }
       _flush ??= Timer(const Duration(milliseconds: 60), _send);
     }
   }
 
   Future<void> _send() async {
     _flush = null;
-    final pts = List.of(_pending);
+    final ops = List.of(_pending);
     _pending.clear();
-    if (pts.isEmpty) return;
-    final rgb = _tool == DrawTool.eraser ? [0, 0, 0] : colorToRgb(_color);
-    final moveType = _tool == DrawTool.eraser ? 4 : 0;
-    for (var i = 0; i < pts.length; i += 120) {
-      await s.device.diyDraw(rgb, pts.sublist(i, i + 120 > pts.length ? pts.length : i + 120), moveType: moveType);
+    for (final op in ops) {
+      await s.device.diyDraw(op.rgb, op.points, moveType: op.moveType);
     }
   }
 
@@ -120,7 +123,7 @@ class _DrawPageState extends State<DrawPage> with RunAction {
   @override
   Widget build(BuildContext context) => PageBody(children: [
         LayoutBuilder(builder: (_, cons) {
-          final cell = (cons.maxWidth / p.width).floorToDouble().clamp(3, 40).toDouble();
+          final cell = (cons.maxWidth / p.width).clamp(double.minPositive, 40).toDouble();
           final w = cell * p.width, h = cell * p.height;
           void at(Offset o) => _paint((o.dx / cell).floor(), (o.dy / cell).floor());
           return Center(
@@ -139,31 +142,39 @@ class _DrawPageState extends State<DrawPage> with RunAction {
           );
         }),
         const SizedBox(height: 12),
-        Row(children: [
+        Wrap(spacing: 8, runSpacing: 8, children: [
           if (!_live)
-            FilledButton.icon(onPressed: () => run('Live drawing', _enter), icon: const Icon(Icons.brush), label: const Text('Draw live on panel'))
+            FilledButton.icon(onPressed: busy ? null : () => run('Live drawing', _enter), icon: const Icon(Icons.brush), label: const Text('Draw live on panel'))
           else
             FilledButton.tonalIcon(onPressed: _leave, icon: const Icon(Icons.stop), label: const Text('Stop live')),
-          const SizedBox(width: 8),
-          OutlinedButton.icon(onPressed: _clear, icon: const Icon(Icons.layers_clear), label: const Text('Clear')),
-          const SizedBox(width: 8),
+          OutlinedButton.icon(onPressed: busy ? null : _clear, icon: const Icon(Icons.layers_clear), label: const Text('Clear')),
           OutlinedButton.icon(onPressed: busy ? null : _store, icon: const Icon(Icons.save), label: const Text('Store on panel')),
         ]),
         const SizedBox(height: 12),
-        SegmentedButton<DrawTool>(
-          segments: const [
-            ButtonSegment(value: DrawTool.pen, icon: Icon(Icons.edit), label: Text('Pen')),
-            ButtonSegment(value: DrawTool.eraser, icon: Icon(Icons.cleaning_services), label: Text('Eraser')),
-            ButtonSegment(value: DrawTool.mirrorH, icon: Icon(Icons.flip), label: Text('Mirror ↔')),
-            ButtonSegment(value: DrawTool.mirrorV, icon: Icon(Icons.flip_camera_android), label: Text('Mirror ↕')),
-          ],
-          selected: {_tool},
-          onSelectionChanged: (v) => setState(() => _tool = v.first),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: SegmentedButton<DrawTool>(
+            segments: const [
+              ButtonSegment(value: DrawTool.pen, icon: Icon(Icons.edit), label: Text('Pen')),
+              ButtonSegment(value: DrawTool.eraser, icon: Icon(Icons.cleaning_services), label: Text('Eraser')),
+              ButtonSegment(value: DrawTool.mirrorH, icon: Icon(Icons.flip), label: Text('Mirror ↔')),
+              ButtonSegment(value: DrawTool.mirrorV, icon: Icon(Icons.flip_camera_android), label: Text('Mirror ↕')),
+            ],
+            selected: {_tool},
+            onSelectionChanged: (v) => setState(() => _tool = v.first),
+          ),
         ),
         const SizedBox(height: 12),
         ColorRow(value: _color, onChanged: (c) => setState(() => _color = c)),
         statusBar(context),
       ]);
+}
+
+class _DrawOp {
+  final int color, moveType;
+  final List<(int, int)> points;
+  _DrawOp(this.color, this.moveType, this.points);
+  List<int> get rgb => [color >> 16 & 255, color >> 8 & 255, color & 255];
 }
 
 class _GridPainter extends CustomPainter {
@@ -174,11 +185,13 @@ class _GridPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     canvas.drawRect(Offset.zero & size, Paint()..color = const Color(0xFF101010));
     final paint = Paint();
+    final gap = cell >= 2 ? 1.0 : 0.0;
+    final inset = gap / 2;
     for (var y = 0; y < c.height; y++) {
       for (var x = 0; x < c.width; x++) {
         final v = c.get(x, y);
         paint.color = v == 0 ? const Color(0xFF202020) : Color(0xFF000000 | v);
-        canvas.drawRect(Rect.fromLTWH(x * cell + 0.5, y * cell + 0.5, cell - 1, cell - 1), paint);
+        canvas.drawRect(Rect.fromLTWH(x * cell + inset, y * cell + inset, cell - gap, cell - gap), paint);
       }
     }
   }

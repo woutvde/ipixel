@@ -27,8 +27,15 @@ class _MediaPageState extends State<MediaPage> with RunAction {
   Session get s => widget.session;
   PanelInfo get p => s.panel;
 
+  @override
+  void dispose() {
+    _preview?.dispose();
+    super.dispose();
+  }
+
   Future<void> _pick() async {
     final r = await FilePicker.platform.pickFiles(type: FileType.image, withData: true);
+    if (!mounted) return;
     final f = r?.files.single;
     if (f?.bytes == null) return;
     final src = decodeAny(f!.bytes!);
@@ -38,8 +45,16 @@ class _MediaPageState extends State<MediaPage> with RunAction {
     }
     final gif = gifForPanel(src, p.width, p.height);
     final first = imageToRgb(src, p.width, p.height);
-    ui.decodeImageFromPixels(rgbToRgba(first, p.width, p.height), p.width, p.height, ui.PixelFormat.rgba8888,
-        (im) => setState(() => _preview = im));
+    ui.decodeImageFromPixels(rgbToRgba(first, p.width, p.height), p.width, p.height, ui.PixelFormat.rgba8888, (im) {
+      if (!mounted) {
+        im.dispose();
+        return;
+      }
+      setState(() {
+        _preview?.dispose();
+        _preview = im;
+      });
+    });
     setState(() {
       _name = '${f.name} (${src.frames.length} frame${src.frames.length == 1 ? '' : 's'}, ${gif.length ~/ 1024} KB)';
       _gif = gif;

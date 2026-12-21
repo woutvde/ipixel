@@ -3,20 +3,33 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ipixel_app/main.dart';
+import 'package:ipixel_app/pages/common.dart';
+import 'package:ipixel_app/pages/draw_page.dart';
 import 'package:ipixel_app/pages/fun_page.dart';
+import 'package:ipixel_app/pages/programs_page.dart';
 import 'package:ipixel_app/viewfinder/locate.dart';
 import 'package:ipixel_app/pages/text_page.dart';
+import 'package:ipixel_app/programs_store.dart';
 import 'package:ipixel_app/session.dart';
+import 'package:ipixel_app/transport.dart';
 import 'package:ipixel_protocol/ipixel_protocol.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Fake panel: acks every frame like the real 64x16 display.
 class FakeLink implements BleLink {
+  final int panelCode;
+  final bool failHandshake;
+  final statuses = <int, int>{};
   final _ctrl = StreamController<Uint8List>.broadcast();
   final writes = <Uint8List>[];
+  bool disconnected = false;
   int _need = 0;
   int _uploadTotal = 0, _uploadReceived = 0;
   final _buf = <int>[];
+
+  FakeLink({this.panelCode = 0x83, this.failHandshake = false});
+
   @override
   Stream<Uint8List> get notifications => _ctrl.stream;
   @override
@@ -39,19 +52,74 @@ class FakeLink implements BleLink {
         _uploadReceived += packet.length - 15;
         status = _uploadReceived >= _uploadTotal ? 3 : 1;
       }
+      status = statuses[cmd] ?? status;
       _buf.clear();
       _need = 0;
-      scheduleMicrotask(() => _ctrl.add(cmd == 0x8001
-          ? Uint8List.fromList([0x0b, 0, 1, 0x80, 0x83, 0, 0, 0, 0, 1, 0])
-          : Uint8List.fromList([5, 0, cmd & 0xff, cmd >> 8, status])));
+      scheduleMicrotask(() {
+        if (_ctrl.isClosed) return;
+        if (cmd == 0x8001 && failHandshake) {
+          _ctrl.add(Uint8List.fromList([4, 0, 1, 0x80]));
+        } else {
+          _ctrl.add(cmd == 0x8001
+              ? Uint8List.fromList([0x0b, 0, 1, 0x80, panelCode, 0, 0, 0, 0, 1, 0])
+              : Uint8List.fromList([5, 0, cmd & 0xff, cmd >> 8, status]));
+        }
+      });
     }
   }
   @override
-  Future<void> disconnect() async {}
+  Future<void> disconnect() async {
+    disconnected = true;
+    await _ctrl.close();
+  }
+}
+
+class FakeFinder implements DisplayFinder {
+  final FakeLink link;
+  late final display = FoundDisplay('test-id', 'Test panel', -40, null, Object());
+
+  FakeFinder(this.link);
+
+  @override
+  Stream<bool?> get adapterOn => Stream.value(true);
+
+  @override
+  Stream<List<FoundDisplay>> scan() => Stream.value([display]);
+
+  @override
+  Future<void> stopScan() async {}
+
+  @override
+  Future<BleLink> connect(FoundDisplay d) async => link;
+
+  @override
+  Future<void> dispose() async {}
+}
+
+Future<Session> connectedSession(FakeLink link) async {
+  final device = IPixelDevice(link);
+  await device.handshake();
+  return Session(device, 'test');
 }
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('failed handshake disconnects the new link', (tester) async {
+    final link = FakeLink(failHandshake: true);
+    final finder = FakeFinder(link);
+    await tester.pumpWidget(MaterialApp(home: ConnectPage(finder: finder)));
+    await tester.pump();
+    await tester.tap(find.byType(ListTile));
+    await tester.pump();
+    for (var i = 0; i < 20 && !link.disconnected; i++) {
+      await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 10)));
+      await tester.pump();
+    }
+    expect(link.disconnected, isTrue);
+    expect(find.textContaining('Connection failed'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
 
   testWidgets('text page sends text and reports done', (tester) async {
     final link = FakeLink();
@@ -67,12 +135,14 @@ void main() {
     await tester.pump();
     for (var i = 0; i < 30; i++) {
       await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 100)));
-      await tester.pump(const Duration(milliseconds: 100)); // let the page's own timers (player stop delay) fire
+      await tester.pump(const Duration(milliseconds: 100));
     }
     final status = tester.widgetList<Text>(find.byType(Text)).map((t) => t.data).whereType<String>()
         .firstWhere((s) => s.startsWith('Text:') || s.startsWith('Text…') || s.startsWith('Text failed'), orElse: () => '<none>');
     debugPrint('STATUS: $status');
     expect(status, contains('done'));
+    await tester.pumpWidget(const SizedBox());
+    await tester.runAsync(() => session.dispose());
   });
 
   testWidgets('fun page records and stores an effect as a GIF program', (tester) async {
@@ -122,6 +192,75 @@ void main() {
     await tester.runAsync(() => session.dispose());
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
+  });
+
+  testWidgets('rejected deletion keeps the local program metadata', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final link = FakeLink()..statuses[Cmd.deleteSlots] = 0;
+    late Session session;
+    await tester.runAsync(() async {
+      session = await connectedSession(link);
+      await session.store.add(Program(slot: 1, name: 'Keep me', kind: 'text'));
+    });
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: ProgramsPage(session: session))));
+    await tester.tap(find.byTooltip('Delete from panel'));
+    await tester.pump();
+    for (var i = 0; i < 20; i++) {
+      await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 10)));
+      await tester.pump(const Duration(milliseconds: 10));
+    }
+    expect(session.store.programs.map((p) => p.name), ['Keep me']);
+    expect(find.textContaining('rejected by display'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await tester.runAsync(() => session.dispose());
+  });
+
+  testWidgets('draw flush keeps the color selected when the pixel was painted', (tester) async {
+    final link = FakeLink();
+    late Session session;
+    await tester.runAsync(() async => session = await connectedSession(link));
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: DrawPage(session: session, active: true))));
+    await tester.tap(find.text('Draw live on panel'));
+    await tester.pump();
+    for (var i = 0; i < 30 && find.text('Stop live').evaluate().isEmpty; i++) {
+      await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 10)));
+      await tester.pump(const Duration(milliseconds: 10));
+    }
+    final grid = find.byType(CustomPaint).first;
+    await tester.tapAt(tester.getTopLeft(grid) + const Offset(2, 2));
+    await tester.pump();
+    final swatches = find.descendant(of: find.byType(ColorRow), matching: find.byType(InkWell));
+    await tester.tap(swatches.at(7));
+    await tester.pump();
+    for (var i = 0; i < 10; i++) {
+      await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 10)));
+      await tester.pump(const Duration(milliseconds: 10));
+    }
+    final draws = link.writes.where((w) => w.length >= 10 && w[2] == 0x05 && w[3] == 0x01).toList();
+    expect(draws, isNotEmpty);
+    expect(draws.first.sublist(5, 8), [255, 0, 0]);
+    await tester.tap(find.text('Stop live'));
+    await tester.pump();
+    await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 50)));
+    await tester.pumpWidget(const SizedBox());
+    await tester.runAsync(() => session.dispose());
+  });
+
+  testWidgets('draw page fits a wide panel on a narrow screen', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(328, 640));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final link = FakeLink(panelCode: 0x86);
+    late Session session;
+    await tester.runAsync(() async => session = await connectedSession(link));
+    try {
+      await tester.pumpWidget(MaterialApp(home: Scaffold(body: DrawPage(session: session, active: true))));
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byType(CustomPaint).first).width, lessThanOrEqualTo(296.001));
+    } finally {
+      await tester.pumpWidget(const SizedBox());
+      await tester.runAsync(() => session.dispose());
+    }
   });
 
   test('viewfinder frame is located and its interior cropped', () {
