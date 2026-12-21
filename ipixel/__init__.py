@@ -108,7 +108,7 @@ class IPixel:
     async def clock_mode(self, style: int = 1, h24: bool = True, show_date: bool = False):
         """0x0106: built-in clock face (also syncs the date). Week: Mon=1..Sun=7."""
         t = datetime.datetime.now()
-        return await self.send(frame(0x0106, bytes([style, 0 if h24 else 1, 1 if show_date else 0,
+        return await self.send(frame(0x0106, bytes([style, 1 if h24 else 0, 1 if show_date else 0,
                                                    t.year - 2000, t.month, t.day, t.isoweekday()])))
 
     async def set_week(self):

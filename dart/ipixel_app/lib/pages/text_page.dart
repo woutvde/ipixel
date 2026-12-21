@@ -26,6 +26,12 @@ class _TextPageState extends State<TextPage> with RunAction {
   Session get s => widget.session;
   PanelInfo get p => s.panel;
 
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
   Future<int> _send() async {
     await s.stopLive();
     final slot = _save ? s.store.nextSlot() : 1;

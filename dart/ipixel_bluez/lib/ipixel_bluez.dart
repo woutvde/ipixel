@@ -109,33 +109,46 @@ class BlueZLink implements BleLink {
   /// Scan (if needed) and connect to [address], or to the first LED_BLE display when null.
   static Future<BlueZLink> connect({String? address, Duration scan = const Duration(seconds: 8)}) async {
     final client = BlueZClient();
-    await client.connect();
-    if (client.adapters.isEmpty) throw IPixelException('no Bluetooth adapter');
-    final adapter = client.adapters.first;
+    BlueZDevice? dev;
+    try {
+      await client.connect();
+      if (client.adapters.isEmpty) throw IPixelException('no Bluetooth adapter');
+      final adapter = client.adapters.first;
 
-    bool isTarget(BlueZDevice d) => address != null
-        ? d.address.toUpperCase() == address.toUpperCase()
-        : IPixelAdvert.matches(
-            name: d.name,
-            manufacturerData: {for (final e in d.manufacturerData.entries) e.key.id: e.value});
+      bool isTarget(BlueZDevice d) => address != null
+          ? d.address.toUpperCase() == address.toUpperCase()
+          : IPixelAdvert.matches(
+              name: d.name,
+              manufacturerData: {for (final e in d.manufacturerData.entries) e.key.id: e.value});
 
-    var dev = client.devices.where(isTarget).firstOrNull;
-    if (dev == null) {
-      final found = Completer<BlueZDevice>();
-      final s = client.deviceAdded.listen((d) {
-        if (isTarget(d) && !found.isCompleted) found.complete(d);
-      });
-      await adapter.startDiscovery();
-      try {
-        dev = await found.future.timeout(scan);
-      } on TimeoutException {
-        throw IPixelException('display not found');
-      } finally {
-        await s.cancel();
-        await adapter.stopDiscovery();
+      dev = client.devices.where(isTarget).firstOrNull;
+      if (dev == null) {
+        final found = Completer<BlueZDevice>();
+        final s = client.deviceAdded.listen((d) {
+          if (isTarget(d) && !found.isCompleted) found.complete(d);
+        });
+        await adapter.startDiscovery();
+        try {
+          dev = await found.future.timeout(scan);
+        } on TimeoutException {
+          throw IPixelException('display not found');
+        } finally {
+          await s.cancel();
+          await adapter.stopDiscovery();
+        }
       }
+      return await attach(client, dev, ownsClient: true);
+    } catch (_) {
+      if (dev != null) {
+        try {
+          await dev.disconnect();
+        } catch (_) {}
+      }
+      try {
+        await client.close();
+      } catch (_) {}
+      rethrow;
     }
-    return attach(client, dev, ownsClient: true);
   }
 
   /// Connect an already-known BlueZ device and subscribe to notifications.

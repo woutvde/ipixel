@@ -46,6 +46,7 @@ class _ViewfinderPageState extends State<ViewfinderPage> {
   @override
   void dispose() {
     _stop(silent: true);
+    _sent?.dispose();
     super.dispose();
   }
 
@@ -96,8 +97,16 @@ class _ViewfinderPageState extends State<ViewfinderPage> {
     try {
       await d.showRgb(rgb);
       _last = rgb;
-      ui.decodeImageFromPixels(rgbToRgba(rgb, p.width, p.height), p.width, p.height, ui.PixelFormat.rgba8888,
-          (i) => mounted ? setState(() => _sent = i) : null);
+      ui.decodeImageFromPixels(rgbToRgba(rgb, p.width, p.height), p.width, p.height, ui.PixelFormat.rgba8888, (i) {
+        if (!mounted) {
+          i.dispose();
+          return;
+        }
+        setState(() {
+          _sent?.dispose();
+          _sent = i;
+        });
+      });
       if (mounted) setState(() => _status = 'Live · area $hole');
     } catch (e) {
       if (mounted) setState(() => _status = 'Send failed: $e');

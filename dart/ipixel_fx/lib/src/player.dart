@@ -17,6 +17,8 @@ class LivePlayer {
   PanelCanvas? canvas;
   bool _running = false;
   int _sent = 0;
+  Future<void>? _loopDone;
+  Future<void> _transitions = Future.value();
 
   /// Time multiplier for the scene (0.25 slow … 3 fast). Changes apply immediately.
   double speed = 1;
@@ -30,8 +32,10 @@ class LivePlayer {
   bool get running => _running;
   Scene? get scene => _scene;
 
-  Future<void> play(Scene scene) async {
-    await stop(keepMode: true);
+  Future<void> play(Scene scene) => _serialize(() => _play(scene));
+
+  Future<void> _play(Scene scene) async {
+    await _stop(keepMode: true);
     final p = device.panel!;
     canvas = PanelCanvas(p.width, p.height);
     scene.init(p.width, p.height);
@@ -42,7 +46,7 @@ class LivePlayer {
       ..reset()
       ..start();
     _sent = 0;
-    unawaited(_loop(scene));
+    _loopDone = _loop(scene);
   }
 
   Future<void> _loop(Scene scene) async {
@@ -75,7 +79,9 @@ class LivePlayer {
       if (_fpsClock.elapsedMilliseconds >= 2000) {
         onFps?.call(_sent * 1000 / _fpsClock.elapsedMilliseconds);
         _sent = 0;
-        _fpsClock.reset();
+        _fpsClock
+          ..reset()
+          ..start();
       }
       final frameMs = (1000 / (scene.fps * speed.clamp(0.5, 2))).round();
       final spent = (start.elapsedMicroseconds / 1000 - t * 1000).round();
@@ -94,14 +100,26 @@ class LivePlayer {
   void input(SceneInput i) => _scene?.onInput(i);
   void setParam(String k, Object v) => _scene?.setParam(k, v);
 
-  Future<void> stop({bool keepMode = false}) async {
+  Future<void> stop({bool keepMode = false}) => _serialize(() => _stop(keepMode: keepMode));
+
+  Future<void> _stop({bool keepMode = false}) async {
     _running = false;
     _scene = null;
-    await Future.delayed(const Duration(milliseconds: 20));
+    final done = _loopDone;
+    if (done != null) {
+      await done.catchError((_) {});
+      _loopDone = null;
+    }
     if (!keepMode && device.inDiy) {
       try {
         await device.diyMode(DiyMode.quitDiscard);
       } catch (_) {}
     }
+  }
+
+  Future<void> _serialize(Future<void> Function() action) {
+    final result = _transitions.then((_) => action());
+    _transitions = result.catchError((_) {});
+    return result;
   }
 }

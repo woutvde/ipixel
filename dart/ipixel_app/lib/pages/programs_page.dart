@@ -54,9 +54,12 @@ class _ProgramsPageState extends State<ProgramsPage> with RunAction {
                     setState(() {});
                   }),
               IconButton(tooltip: 'Delete from panel', icon: const Icon(Icons.delete_outline), onPressed: () => run('Delete ${p.slot}', () async {
+                    await s.stopLive();
                     final r = await s.device.deleteSlots([p.slot]);
-                    await store.remove(p.slot);
-                    setState(() {});
+                    if (r) {
+                      await store.remove(p.slot);
+                      if (mounted) setState(() {});
+                    }
                     return r;
                   })),
             ]),
@@ -73,9 +76,12 @@ class _ProgramsPageState extends State<ProgramsPage> with RunAction {
                     ]));
             if (ok != true) return;
             await run('Erase all', () async {
+              await s.stopLive();
               final r = await s.device.deleteAll();
-              await store.clear();
-              setState(() {});
+              if (r) {
+                await store.clear();
+                if (mounted) setState(() {});
+              }
               return r;
             });
           },
