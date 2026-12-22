@@ -6,7 +6,7 @@ on:
       - main
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -39,9 +39,19 @@ jobs:
           GRADLE_OPTS: '-Dorg.gradle.jvmargs="-Xmx2g -XX:MaxMetaspaceSize=512m -XX:ReservedCodeCacheSize=64m -XX:+UseSerialGC"'
         run: flutter build apk --release
 
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: ipixel-app-release
-          path: dart/ipixel_app/build/app/outputs/flutter-apk/app-release.apk
-          if-no-files-found: error
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          apk="dart/ipixel_app/build/app/outputs/flutter-apk/app-release.apk"
+          short_sha="${GITHUB_SHA:0:7}"
+          release_tag="apk-${GITHUB_SHA}"
+          release_apk="ipixel-app-${short_sha}.apk"
+
+          cp "$apk" "$release_apk"
+          gh release create "$release_tag" "$release_apk" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "iPixel Android build ${short_sha}" \
+            --notes "Automated Android APK build from commit ${GITHUB_SHA}." \
+            --latest
