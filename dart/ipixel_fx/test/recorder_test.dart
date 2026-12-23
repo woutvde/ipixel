@@ -137,6 +137,43 @@ void main() {
     _expectGlobalPalette(gif, decoded.numFrames);
   });
 
+  test('new loop recordings preserve every source pixel and color', () async {
+    final scenes = <Scene>[
+      BeachScene(),
+      BoatsScene(),
+      SurferScene(),
+      GengarScene(),
+      PikachuScene(),
+      CityscapeScene(),
+      PlaneScene(),
+      SpaceInvadersScene(),
+    ];
+    for (final scene in scenes) {
+      final gif = await recordSceneGif(scene, 64, 16);
+      final decoded = img.decodeGif(gif)!;
+      final period = scene.loopDuration!.inMicroseconds / 1e6;
+      final dt = period / decoded.numFrames;
+      scene.init(64, 16);
+      var mismatches = 0;
+      for (var frameIndex = 0; frameIndex < decoded.numFrames; frameIndex++) {
+        final canvas = PanelCanvas(64, 16);
+        scene.draw(canvas, frameIndex * dt, dt);
+        final frame = decoded.frames[frameIndex];
+        for (var position = 0; position < 64 * 16; position++) {
+          final offset = position * 3;
+          final pixel = frame.getPixel(position % 64, position ~/ 64);
+          if (pixel.r.toInt() != canvas.rgbBytes[offset] ||
+              pixel.g.toInt() != canvas.rgbBytes[offset + 1] ||
+              pixel.b.toInt() != canvas.rgbBytes[offset + 2]) {
+            mismatches++;
+          }
+        }
+      }
+      expect(mismatches, 0, reason: scene.name);
+      _expectGlobalPalette(gif, decoded.numFrames);
+    }
+  });
+
   test('only exact-loop Effects are recordable and their periods match', () async {
     final effects = sceneCatalog.where((e) => e.group == 'Effects').toList();
     final loopable = effects.where((e) => e.create().loopDuration != null).toList();
@@ -152,6 +189,7 @@ void main() {
       'Pikachu',
       'Cityscape',
       'Plane',
+      'Space Invaders',
     ]);
     for (final entry in loopable) {
       final scene = entry.create();
