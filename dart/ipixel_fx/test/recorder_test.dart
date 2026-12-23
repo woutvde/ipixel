@@ -140,7 +140,19 @@ void main() {
   test('only exact-loop Effects are recordable and their periods match', () async {
     final effects = sceneCatalog.where((e) => e.group == 'Effects').toList();
     final loopable = effects.where((e) => e.create().loopDuration != null).toList();
-    expect(loopable.map((e) => e.name), ['Plasma', 'Rainbow', 'Lava lamp', 'Christmas']);
+    expect(loopable.map((e) => e.name), [
+      'Plasma',
+      'Rainbow',
+      'Lava lamp',
+      'Christmas',
+      'Beach',
+      'Boats',
+      'Surfer',
+      'Gengar',
+      'Pikachu',
+      'Cityscape',
+      'Plane',
+    ]);
     for (final entry in loopable) {
       final scene = entry.create();
       final period = scene.loopDuration!;
