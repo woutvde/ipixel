@@ -431,6 +431,8 @@ class FlappyScene extends GameScene {
 /// Tetris. On wide panels the well lies on its side (pieces fall to the right).
 /// left/right (or up/down when sideways) move, action rotates, down drops.
 class TetrisScene extends GameScene {
+  final math.Random _random;
+  TetrisScene({math.Random? random}) : _random = random ?? rng;
   @override
   String get name => 'Tetris';
   @override
@@ -461,17 +463,19 @@ class TetrisScene extends GameScene {
     _cols = _side ? height : width;
     _rows = _side ? width : height;
     _reset();
+    if (!autoplay) touched();
   }
 
   void _reset() {
     _well = List.filled(_cols * _rows, 0, growable: true);
     _score = 0;
+    _acc = 0;
     _dead = false;
     _spawn();
   }
 
   void _spawn() {
-    final i = rng.nextInt(_shapes.length);
+    final i = _random.nextInt(_shapes.length);
     _p = [for (final r in _shapes[i]) [...r]];
     _pc = hsv(i * 51.0);
     _px = (_cols - _p[0].length) ~/ 2;
@@ -557,7 +561,7 @@ class TetrisScene extends GameScene {
             if (shape[r][c] != 0 && y + r >= 0) w[(y + r) * _cols + x + c] = 1;
           }
         }
-        final v = _evaluate(w) + rng.nextDouble() * 0.01;
+        final v = _evaluate(w) + _random.nextDouble() * 0.01;
         if (v > best) {
           best = v;
           _planShape = shape;
@@ -594,11 +598,6 @@ class TetrisScene extends GameScene {
       _px++;
     } else if (_px > _planX && !_hits(_p, _px - 1, _py)) {
       _px--;
-    } else if (_px == _planX) {
-      while (!_hits(_p, _px, _py + 1)) {
-        _py++;
-      }
-      _lock();
     }
   }
 
@@ -637,7 +636,8 @@ class TetrisScene extends GameScene {
     }
     if (autoPilot) _autoStep();
     _acc += dt;
-    if (_acc > math.max(0.15, 0.6 - _score / 500)) {
+    final fallTime = math.max(2.0, 8.0 - _score / 50);
+    if (_acc >= fallTime / _rows) {
       _acc = 0;
       if (_hits(_p, _px, _py + 1)) {
         _lock();
