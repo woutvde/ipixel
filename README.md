@@ -21,7 +21,7 @@ the official phone app, or turn one into a small **improvised display** for your
 | | GUI | CLI |
 |---|:-:|:-:|
 | Scan & connect (no pairing); keeps running in the background on Android (optional) | ✅ | ✅ |
-| **Fun**: 35 live scenes rendered by the app and streamed at up to 9 fps: clocks (digital, analog, binary, date), Pomodoro timer, stopwatch, countdown-to-date, plasma / fire / matrix / rainbow / starfield / warp / sparkle / bouncing balls / Game of Life / lava lamp, text effects (rainbow, typewriter, wave, fire…), ticker, icon parade, 10 ready-made signs (ON AIR, OPEN, DND…), system monitor, progress bar, status icons, and 5 games (Snake, Pong, Breakout, Flappy, Tetris) with keyboard (arrows/WASD) or on-screen controls, auto-players, speed and brightness controls | ✅ | – |
+| **Fun**: 53 live scenes rendered by the app and streamed at up to 9 fps: clocks (digital, analog, binary, date), Pomodoro timer, stopwatch, countdown-to-date, plasma / fire / matrix / rainbow / starfield / warp / sparkle / bouncing balls / Game of Life / lava lamp, text effects (rainbow, typewriter, wave, fire…), ticker, icon parade, 10 ready-made signs (ON AIR, OPEN, DND…), system monitor, progress bar, status icons, and 6 games (Snake, Pong, Breakout, Flappy, Tetris, Slots) with keyboard (arrows/WASD) or on-screen controls, auto-players, speed and brightness controls | ✅ | – |
 | Text programs the panel plays by itself: 9 firmware animations, alignment, 8 gradient presets, speed, 16/32 px | ✅ | ✅ |
 | Images and animated GIFs (rescaled to the panel) | ✅ | ✅ |
 | **Draw**: pixel-art editor, live on the panel (pen, eraser, mirrors), storable as a program | ✅ | – |
@@ -101,7 +101,7 @@ docs/
 dart/
   ipixel_protocol/       pure-Dart protocol: packets, panel table, text/image encoders, device API
   ipixel_bluez/          Linux BlueZ transport (scanner + BleLink), pure Dart
-  ipixel_fx/             live effects engine: pixel canvas, fonts, 35 scenes incl. games (pure Dart)
+  ipixel_fx/             live effects engine: pixel canvas, fonts, 53 scenes incl. games (pure Dart)
   ipixel_cli/            command-line tool (Linux)
   ipixel_app/            Flutter app (Linux, Windows, macOS, Android)
 ipixel/, tools/          Python (bleak) reference tools used to reverse-engineer and verify

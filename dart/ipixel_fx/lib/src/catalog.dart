@@ -61,6 +61,7 @@ final List<SceneEntry> sceneCatalog = [
   SceneEntry('Breakout', 'Games', () => BreakoutScene(), interactive: true),
   SceneEntry('Flappy', 'Games', () => FlappyScene(), interactive: true),
   SceneEntry('Tetris', 'Games', () => TetrisScene(), interactive: true),
+  SceneEntry('Slots', 'Games', () => SlotsScene(), interactive: true),
 ];
 
 List<String> get sceneGroups => sceneCatalog.map((e) => e.group).toSet().toList();

@@ -657,3 +657,255 @@ class TetrisScene extends GameScene {
     }
   }
 }
+
+class SlotsScene extends GameScene {
+  final math.Random _random;
+  SlotsScene({math.Random? random}) : _random = random ?? rng;
+
+  static const _colors = [0xFF4040, 0xFFE080, 0xFFD000, 0x40D0FF, 0xD080FF, 0xFF8000];
+  static const _payouts = [5, 5, 8, 10, 15, 50];
+  static const _symbols = [
+    ['00100', '01010', '00100', '00000', '11011', '11011', '01010'],
+    ['00100', '01110', '11111', '11111', '11111', '01110', '00100'],
+    ['00100', '01110', '01110', '11111', '11111', '11111', '01010'],
+    ['00100', '00100', '01110', '11111', '01110', '00100', '00100'],
+    ['00100', '01110', '11111', '01110', '01010', '11011', '10001'],
+    ['11111', '00001', '00010', '00100', '01000', '01000', '01000'],
+  ];
+  static const _microSymbols = [
+    ['101', '010', '000', '111', '101'],
+    ['010', '101', '101', '101', '010'],
+    ['010', '111', '111', '111', '010'],
+    ['010', '111', '010', '111', '010'],
+    ['010', '111', '010', '101', '101'],
+    ['111', '001', '010', '010', '010'],
+  ];
+  static const _microFont = {
+    'C': ['111', '100', '100', '100', '111'],
+    '+': ['000', '010', '111', '010', '000'],
+    '0': ['111', '101', '101', '101', '111'],
+    '1': ['010', '110', '010', '010', '111'],
+    '2': ['111', '001', '111', '100', '111'],
+    '3': ['111', '001', '111', '001', '111'],
+    '4': ['101', '101', '111', '001', '001'],
+    '5': ['111', '100', '111', '001', '111'],
+    '6': ['111', '100', '111', '101', '111'],
+    '7': ['111', '001', '010', '010', '010'],
+    '8': ['111', '101', '111', '101', '111'],
+    '9': ['111', '101', '111', '001', '111'],
+  };
+
+  late int _w, _h;
+  final _positions = List.filled(3, 0.0);
+  final _starts = List.filled(3, 0.0);
+  final _stopPositions = List.filled(3, 0.0);
+  final _startTimes = List.filled(3, 0.0);
+  final _stopTimes = List.filled(3, 0.0);
+  final _reels = List.filled(3, 0);
+  int _credits = 20, _lastWin = 0;
+  double _spinTime = 0, _resultTime = 0;
+  bool _spinning = false, _earlyStop = false, _dead = false;
+
+  int get credits => _credits;
+  int get lastWin => _lastWin;
+  bool get spinning => _spinning;
+  List<int> get reels => List.unmodifiable(_reels);
+
+  @override
+  String get name => 'Slots';
+  @override
+  double get fps => 15;
+
+  @override
+  void init(int width, int height) {
+    _w = width;
+    _h = height;
+    _reset();
+    if (!autoplay) touched();
+  }
+
+  void _reset() {
+    _credits = 20;
+    _lastWin = 0;
+    _spinTime = 0;
+    _resultTime = 0;
+    _spinning = false;
+    _earlyStop = false;
+    _dead = false;
+    for (var i = 0; i < 3; i++) {
+      _positions[i] = i.toDouble();
+      _reels[i] = i;
+    }
+  }
+
+  void _startSpin() {
+    if (_spinning || _dead) return;
+    if (_credits <= 0) {
+      _dead = true;
+      return;
+    }
+    _credits--;
+    _lastWin = 0;
+    _spinTime = 0;
+    _resultTime = 0;
+    _spinning = true;
+    _earlyStop = false;
+    for (var i = 0; i < 3; i++) {
+      _starts[i] = _positions[i];
+      _startTimes[i] = 0;
+      final stop = _positions[i].round() + 12 + i * 4 + _random.nextInt(_symbols.length);
+      _stopPositions[i] = stop.toDouble();
+      _reels[i] = stop % _symbols.length;
+      _stopTimes[i] = 1.1 + i * 0.45 + _random.nextDouble() * 0.25;
+    }
+  }
+
+  void _stopReels() {
+    if (!_spinning || _earlyStop) return;
+    _earlyStop = true;
+    for (var i = 0; i < 3; i++) {
+      if (_spinTime >= _stopTimes[i]) continue;
+      _starts[i] = _positions[i];
+      _startTimes[i] = _spinTime;
+      var stop = _positions[i].floor() + 2 + i;
+      stop += (_reels[i] - stop) % _symbols.length;
+      _stopPositions[i] = stop.toDouble();
+      _stopTimes[i] = _spinTime + 0.18 * (i + 1);
+    }
+  }
+
+  static int _payout(List<int> reels) {
+    final first = reels[0];
+    if (reels[1] == first && reels[2] == first) return _payouts[first];
+    if (reels[1] == first || reels[2] == first || reels[1] == reels[2]) return 2;
+    return 0;
+  }
+
+  void _finishSpin() {
+    _spinning = false;
+    _resultTime = 0;
+    _lastWin = _payout(_reels);
+    _credits = math.min(999, _credits + _lastWin);
+    if (_credits <= 0) _dead = true;
+  }
+
+  @override
+  bool onInput(SceneInput input) {
+    touched();
+    if (input == SceneInput.back) {
+      _reset();
+      return true;
+    }
+    if (input != SceneInput.action) return false;
+    if (_dead) {
+      _reset();
+    } else if (_spinning) {
+      _stopReels();
+    } else {
+      _startSpin();
+    }
+    return true;
+  }
+
+  static void _drawSymbol(PanelCanvas c, List<String> rows, int x, int y, int scale, int color,
+      int left, int top, int right, int bottom) {
+    for (var row = 0; row < rows.length; row++) {
+      for (var col = 0; col < rows[row].length; col++) {
+        if (rows[row][col] != '1') continue;
+        for (var sy = 0; sy < scale; sy++) {
+          for (var sx = 0; sx < scale; sx++) {
+            final px = x + col * scale + sx, py = y + row * scale + sy;
+            if (px >= left && px < right && py >= top && py < bottom) c.set(px, py, color);
+          }
+        }
+      }
+    }
+  }
+
+  static int _microTextWidth(String text) => text.isEmpty ? 0 : text.length * 4 - 1;
+
+  static void _drawMicroText(PanelCanvas c, String text, int x, int y, int color) {
+    var cx = x;
+    for (final ch in text.split('')) {
+      final rows = _microFont[ch]!;
+      _drawSymbol(c, rows, cx, y, 1, color, 0, 0, c.width, c.height);
+      cx += 4;
+    }
+  }
+
+  void _drawReel(PanelCanvas c, int i, int x, int y, int w, int h, bool micro, int scale) {
+    final rows = micro ? _microSymbols : _symbols;
+    final sw = (micro ? 3 : 5) * scale, sh = (micro ? 5 : 7) * scale;
+    final left = x + 1, top = micro ? y : y + 1;
+    final right = x + w - 1, bottom = micro ? y + h : y + h - 1;
+    final centerY = top + (bottom - top) ~/ 2;
+    final position = _positions[i];
+    final base = position.floor(), fraction = position - base;
+    final step = sh + 2 * scale;
+    final flash = _lastWin > 0 && !_spinning && (_resultTime * 6).floor().isEven;
+    final border = flash ? 0x80FF80 : 0x806020;
+    if (!micro) c.fillRect(left, centerY, right - left, 1, flash ? 0x80FF80 : 0x806020);
+    for (var n = -2; n <= 2; n++) {
+      final symbol = (base + n) % rows.length;
+      final sy = centerY + ((n - fraction) * step).round() - sh ~/ 2;
+      _drawSymbol(c, rows[symbol], left + (right - left - sw) ~/ 2, sy, scale, _colors[symbol], left, top, right, bottom);
+    }
+    if (micro) {
+      c.fillRect(x, y, 1, h, border);
+      c.fillRect(x + w - 1, y, 1, h, border);
+    } else {
+      c.rect(x, y, w, h, border);
+    }
+  }
+
+  @override
+  void draw(PanelCanvas c, double t, double dt) {
+    tick(t);
+    if (_dead) {
+      _gameOver(c, _credits);
+      if (autoRestart(true, t)) _reset();
+      return;
+    }
+    if (_spinning) {
+      _spinTime += dt;
+      for (var i = 0; i < 3; i++) {
+        final progress = ((_spinTime - _startTimes[i]) / (_stopTimes[i] - _startTimes[i])).clamp(0.0, 1.0);
+        _positions[i] = _starts[i] + (_stopPositions[i] - _starts[i]) * progress;
+      }
+      if (_stopTimes.every((stop) => _spinTime >= stop)) _finishSpin();
+    } else {
+      _resultTime += dt;
+      if (autoPilot && _resultTime >= (_lastWin > 0 ? 1.8 : 1.2)) _startSpin();
+    }
+
+    c.clear();
+    final micro = _w < 32 || (_w < 60 && _h <= 20);
+    final wide = _w >= 60 && _h <= 20;
+    final scale = !micro && _w >= 64 && _h >= 24 ? 2 : 1;
+    final sw = (micro ? 3 : 5) * scale, sh = (micro ? 5 : 7) * scale;
+    final gap = micro ? 0 : (_w >= 48 ? 2 : 1);
+    final reelW = micro ? 5 : sw + 4, reelH = micro ? sh : sh + 4;
+    final total = reelW * 3 + gap * 2;
+    final startX = (_w - total) ~/ 2;
+    final y = micro ? 5 : wide ? (_h - reelH) ~/ 2 : math.max(7, (_h - reelH) ~/ 2);
+    final flash = _lastWin > 0 && !_spinning && (_resultTime * 6).floor().isEven;
+    for (var i = 0; i < 3; i++) {
+      _drawReel(c, i, startX + i * (reelW + gap), y, reelW, reelH, micro, scale);
+    }
+
+    if (micro) {
+      final creditText = 'C$_credits', winText = '+$_lastWin';
+      _drawMicroText(c, creditText, (_w - _microTextWidth(creditText)) ~/ 2, 0, 0xFFFFFF);
+      _drawMicroText(c, winText, (_w - _microTextWidth(winText)) ~/ 2, _h - 5, flash ? 0xFFFFFF : 0xFFD080);
+    } else if (wide) {
+      PixelFont.tiny.draw(c, 'C', 1, 2, 0xFFD080);
+      PixelFont.tiny.draw(c, '$_credits', 1, 9, 0xFFFFFF);
+      final rightX = startX + total + 2;
+      PixelFont.tiny.draw(c, 'W', rightX, 2, 0xFFD080);
+      PixelFont.tiny.draw(c, '$_lastWin', _w - PixelFont.tiny.textWidth('$_lastWin') - 1, 9, flash ? 0xFFFFFF : 0xFFD080);
+    } else {
+      PixelFont.small.drawCentered(c, 'SLOTS', 0xFFD080, y: 0);
+      PixelFont.tiny.drawCentered(c, 'C$_credits W$_lastWin', flash ? 0xFFFFFF : 0xFFD080, y: _h - 7);
+    }
+  }
+}
