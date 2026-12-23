@@ -166,6 +166,7 @@ class _DeviceHomeState extends State<DeviceHome> {
   int? _tab; // null = home grid (narrow layouts)
   late final List<_Feature> _features;
   bool _bg = true;
+  bool _resetting = false;
 
   late final _exit = AppLifecycleListener(onExitRequested: () async {
     try {
@@ -197,6 +198,22 @@ class _DeviceHomeState extends State<DeviceHome> {
   void dispose() {
     _exit.dispose();
     super.dispose();
+  }
+
+  Future<void> _resetScreen() async {
+    if (_resetting) return;
+    setState(() => _resetting = true);
+    String message;
+    try {
+      await widget.session.stopLive();
+      final result = await widget.session.device.exitMode();
+      message = result == false ? 'Reset rejected by display' : 'Reset command sent';
+    } catch (e) {
+      message = 'Reset failed: $e';
+    }
+    if (!mounted) return;
+    setState(() => _resetting = false);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -236,6 +253,11 @@ class _DeviceHomeState extends State<DeviceHome> {
                 if (Platform.isAndroid) CheckedPopupMenuItem(value: 'bg', checked: _bg, child: const Text('Keep running in background')),
                 const PopupMenuItem(value: 'disconnect', child: Text('Disconnect')),
               ],
+            ),
+            IconButton(
+              tooltip: 'Reset screen',
+              onPressed: _resetting ? null : _resetScreen,
+              icon: const Icon(Icons.restart_alt),
             ),
           ],
         ),

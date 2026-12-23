@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -93,6 +94,9 @@ class FakeFinder implements DisplayFinder {
   Future<BleLink> connect(FoundDisplay d) async => link;
 
   @override
+  Future<void> turnOn() async {}
+
+  @override
   Future<void> dispose() async {}
 }
 
@@ -119,6 +123,52 @@ void main() {
     expect(link.disconnected, isTrue);
     expect(find.textContaining('Connection failed'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('reset screen is available on every connected screen', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    addTearDown(tester.view.reset);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(400, 1000);
+    final link = FakeLink();
+    late Session session;
+    await tester.runAsync(() async => session = await connectedSession(link));
+    await tester.pumpWidget(MaterialApp(home: DeviceHome(session: session)));
+    await tester.pump();
+
+    bool sentReset() => link.writes.any((w) => w.length == 4 && w[2] == 0x01 && w[3] == 0x01);
+    final screens = <String>[
+      'Fun',
+      'Text',
+      'Image / GIF',
+      'Draw',
+      'Music',
+      if (Platform.isLinux) 'Viewfinder',
+      'Programs',
+      'Tools',
+    ];
+    expect(find.byTooltip('Reset screen'), findsOneWidget);
+    for (final screen in screens) {
+      await tester.scrollUntilVisible(find.text(screen), 100);
+      await tester.tap(find.widgetWithText(Card, screen));
+      await tester.pump();
+      expect(find.byTooltip('Reset screen'), findsOneWidget, reason: screen);
+      expect(find.byIcon(Icons.arrow_back), findsOneWidget, reason: 'Did not open $screen');
+      await tester.tap(find.byIcon(Icons.arrow_back));
+      await tester.pump();
+    }
+
+    await tester.tap(find.byTooltip('Reset screen'));
+    await tester.pump();
+    for (var i = 0; i < 20 && find.byType(SnackBar).evaluate().isEmpty; i++) {
+      await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 10)));
+      await tester.pump();
+    }
+    expect(sentReset(), isTrue);
+    expect(find.text('Reset command sent'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpWidget(const SizedBox());
+    await tester.runAsync(() => session.dispose());
   });
 
   testWidgets('text page sends text and reports done', (tester) async {
