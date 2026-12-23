@@ -15,6 +15,7 @@ export 'src/player.dart';
 export 'src/recorder.dart';
 export 'src/catalog.dart';
 export 'src/scenes/effects.dart';
+export 'src/scenes/loops.dart';
 export 'src/scenes/clocks.dart';
 export 'src/scenes/widgets.dart';
 export 'src/scenes/games.dart';

@@ -2,6 +2,7 @@ import 'scene.dart';
 import 'scenes/clocks.dart';
 import 'scenes/effects.dart';
 import 'scenes/games.dart';
+import 'scenes/loops.dart';
 import 'scenes/signs.dart';
 import 'scenes/widgets.dart';
 
@@ -39,6 +40,13 @@ final List<SceneEntry> sceneCatalog = [
   SceneEntry('Ripple', 'Effects', () => RippleScene()),
   SceneEntry('DVD bounce', 'Effects', () => DvdScene()),
   SceneEntry('Meteors', 'Effects', () => MeteorScene()),
+  SceneEntry('Beach', 'Effects', () => BeachScene()),
+  SceneEntry('Boats', 'Effects', () => BoatsScene()),
+  SceneEntry('Surfer', 'Effects', () => SurferScene()),
+  SceneEntry('Gengar', 'Effects', () => GengarScene()),
+  SceneEntry('Pikachu', 'Effects', () => PikachuScene()),
+  SceneEntry('Cityscape', 'Effects', () => CityscapeScene()),
+  SceneEntry('Plane', 'Effects', () => PlaneScene()),
   SceneEntry('Text effects', 'Text', () => TextFxScene()),
   SceneEntry('Ticker', 'Text', () => TickerScene()),
   SceneEntry('Icon parade', 'Text', () => IconParadeScene()),
