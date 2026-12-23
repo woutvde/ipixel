@@ -3,6 +3,18 @@ import 'dart:math' as math;
 import 'package:ipixel_fx/ipixel_fx.dart';
 import 'package:test/test.dart';
 
+class _SequenceRandom implements math.Random {
+  final List<int> values;
+  var _index = 0;
+  _SequenceRandom(this.values);
+  @override
+  bool nextBool() => false;
+  @override
+  double nextDouble() => 0;
+  @override
+  int nextInt(int max) => values[_index++ % values.length] % max;
+}
+
 int _litPixels(PanelCanvas c) {
   var count = 0;
   for (var i = 0; i < c.rgbBytes.length; i += 3) {
@@ -111,5 +123,84 @@ void main() {
     }
     expect(_litPixels(canvas), 4);
     expect(_maxLit(canvas, false), greaterThanOrEqualTo(3));
+  });
+
+  test('Slots is registered as an interactive game', () {
+    final entry = sceneCatalog.singleWhere((e) => e.name == 'Slots');
+    expect(entry.group, 'Games');
+    expect(entry.interactive, isTrue);
+    expect(entry.create(), isA<SlotsScene>());
+  });
+
+  test('Slots spins staggered reels, pays a jackpot, and resets', () {
+    final scene = SlotsScene(random: _SequenceRandom([5, 0, 1]))..init(64, 16);
+    final canvas = PanelCanvas(64, 16);
+    scene.draw(canvas, 0, 0);
+    scene.onInput(SceneInput.action);
+    expect(scene.credits, 19);
+    expect(scene.spinning, isTrue);
+    for (var frame = 1; frame <= 90 && scene.spinning; frame++) {
+      scene.draw(canvas, frame / 15, 1 / 15);
+    }
+    expect(scene.spinning, isFalse);
+    expect(scene.reels, [5, 5, 5]);
+    expect(scene.lastWin, 50);
+    expect(scene.credits, 69);
+    scene.onInput(SceneInput.back);
+    expect(scene.credits, 20);
+    expect(scene.lastWin, 0);
+    expect(scene.reels, [0, 1, 2]);
+  });
+
+  test('Slots action stops the reels early without changing the result', () {
+    final scene = SlotsScene(random: _SequenceRandom([5, 0, 1]))..init(64, 16);
+    final canvas = PanelCanvas(64, 16);
+    scene.draw(canvas, 0, 0);
+    scene.onInput(SceneInput.action);
+    for (var frame = 1; frame <= 5; frame++) {
+      scene.draw(canvas, frame / 15, 1 / 15);
+    }
+    scene.onInput(SceneInput.action);
+    for (var frame = 6; frame <= 90 && scene.spinning; frame++) {
+      scene.draw(canvas, frame / 15, 1 / 15);
+    }
+    expect(scene.spinning, isFalse);
+    expect(scene.reels, [5, 5, 5]);
+    expect(scene.lastWin, 50);
+  });
+
+  test('Slots pays pairs and charges for losing spins', () {
+    SlotsScene play(List<int> values) {
+      final scene = SlotsScene(random: _SequenceRandom(values))..init(64, 16);
+      final canvas = PanelCanvas(64, 16);
+      scene.draw(canvas, 0, 0);
+      scene.onInput(SceneInput.action);
+      for (var frame = 1; frame <= 90 && scene.spinning; frame++) {
+        scene.draw(canvas, frame / 15, 1 / 15);
+      }
+      return scene;
+    }
+
+    final pair = play([0, 1, 3]);
+    expect(pair.reels, [0, 0, 1]);
+    expect(pair.lastWin, 2);
+    expect(pair.credits, 21);
+    final loss = play([0, 2, 4]);
+    expect(loss.reels, [0, 1, 2]);
+    expect(loss.lastWin, 0);
+    expect(loss.credits, 19);
+  });
+
+  test('Slots auto-play starts after the idle delay', () {
+    final scene = SlotsScene(random: _SequenceRandom([5, 0, 1]))..init(64, 16);
+    final canvas = PanelCanvas(64, 16);
+    scene.setParam('auto', true);
+    var started = false;
+    for (var frame = 0; frame <= 60 && !started; frame++) {
+      scene.draw(canvas, frame / 15, frame == 0 ? 0 : 1 / 15);
+      started = scene.spinning;
+    }
+    expect(started, isTrue);
+    expect(scene.credits, 19);
   });
 }
