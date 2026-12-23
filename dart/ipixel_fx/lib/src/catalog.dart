@@ -47,6 +47,7 @@ final List<SceneEntry> sceneCatalog = [
   SceneEntry('Pikachu', 'Effects', () => PikachuScene()),
   SceneEntry('Cityscape', 'Effects', () => CityscapeScene()),
   SceneEntry('Plane', 'Effects', () => PlaneScene()),
+  SceneEntry('Space Invaders', 'Effects', () => SpaceInvadersScene()),
   SceneEntry('Text effects', 'Text', () => TextFxScene()),
   SceneEntry('Ticker', 'Text', () => TickerScene()),
   SceneEntry('Icon parade', 'Text', () => IconParadeScene()),

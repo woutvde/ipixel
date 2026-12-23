@@ -44,6 +44,7 @@ void main() {
       (PikachuScene(), 3.6),
       (CityscapeScene(), 2),
       (PlaneScene(), 2),
+      (SpaceInvadersScene(), 0.85),
     ];
     for (final entry in entries) {
       final scene = entry.$1;
@@ -133,8 +134,23 @@ void main() {
     }
   });
 
+  test('Space Invaders is a monochrome self-playing attack loop', () {
+    final scene = SpaceInvadersScene()..init(64, 16);
+    final first = _render(scene, 64, 16, 0);
+    final shot = _render(scene, 64, 16, 0.5);
+    final explosion = _render(scene, 64, 16, 0.85);
+    final next = _render(scene, 64, 16, 4);
+    const green = 0x9BBC0F;
+    expect(_colorCount(first, green), greaterThan(0));
+    expect(_colorCount(first, 0), greaterThan(0));
+    expect(_differences(first, shot), greaterThan(0));
+    expect(_differences(shot, explosion), greaterThan(0));
+    expect(_colorPositions(first, {green}).any((position) => position ~/ 64 >= 13), isTrue);
+    expect(next.rgbBytes, first.rgbBytes);
+  });
+
   test('new scenes are registered once in the Effects catalog', () {
-    for (final name in ['Beach', 'Boats', 'Surfer', 'Gengar', 'Pikachu', 'Cityscape', 'Plane']) {
+    for (final name in ['Beach', 'Boats', 'Surfer', 'Gengar', 'Pikachu', 'Cityscape', 'Plane', 'Space Invaders']) {
       final entries = sceneCatalog.where((entry) => entry.group == 'Effects' && entry.name == name);
       expect(entries, hasLength(1), reason: name);
       expect(entries.single.create().loopDuration, isNotNull, reason: name);
