@@ -207,7 +207,8 @@ class _DeviceHomeState extends State<DeviceHome> {
     try {
       await widget.session.stopLive();
       final result = await widget.session.device.exitMode();
-      message = result == false ? 'Reset rejected by display' : 'Reset command sent';
+      final cleared = await widget.session.device.diyMode(DiyMode.enterClear);
+      message = result == false || !cleared ? 'Reset rejected by display' : 'Reset command sent';
     } catch (e) {
       message = 'Reset failed: $e';
     }

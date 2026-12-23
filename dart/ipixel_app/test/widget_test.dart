@@ -165,6 +165,11 @@ void main() {
       await tester.pump();
     }
     expect(sentReset(), isTrue);
+    final exitIndex = link.writes.lastIndexWhere((w) => w.length >= 4 && w[2] == 0x01 && w[3] == 0x01);
+    final clearIndex = link.writes.lastIndexWhere((w) => w.length >= 5 && w[2] == 0x04 && w[3] == 0x01);
+    expect(clearIndex, greaterThan(exitIndex));
+    expect(link.writes[clearIndex][4], DiyMode.enterClear.value);
+    expect(session.device.inDiy, isTrue);
     expect(find.text('Reset command sent'), findsOneWidget);
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpWidget(const SizedBox());
