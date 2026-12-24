@@ -10,6 +10,7 @@ class _FakeLink implements BleLink {
   final _buf = <int>[];
   final liveStarted = Completer<void>();
   Completer<void>? liveGate;
+  var liveFrames = 0;
 
   @override
   Stream<Uint8List> get notifications => _ctrl.stream;
@@ -27,7 +28,10 @@ class _FakeLink implements BleLink {
       _buf.removeRange(0, length);
       final cmd = packet[2] | packet[3] << 8;
       final gate = cmd == Cmd.liveFrame ? liveGate : null;
-      if (cmd == Cmd.liveFrame && !liveStarted.isCompleted) liveStarted.complete();
+      if (cmd == Cmd.liveFrame) {
+        liveFrames++;
+        if (!liveStarted.isCompleted) liveStarted.complete();
+      }
       if (gate == null) {
         scheduleMicrotask(() => _ack(cmd));
       } else {
@@ -66,6 +70,19 @@ class _ChangingScene extends Scene {
   }
 }
 
+class _StaticScene extends Scene {
+  @override
+  String get name => 'Static';
+
+  @override
+  double get fps => 100;
+
+  @override
+  void draw(PanelCanvas c, double t, double dt) {
+    c.clear(0xFFD830);
+  }
+}
+
 (_FakeLink, IPixelDevice, LivePlayer) _player(void Function(double)? onFps) {
   final link = _FakeLink();
   final device = IPixelDevice(link)
@@ -84,7 +101,16 @@ void main() {
     expect(samples.length, greaterThanOrEqualTo(2));
   }, timeout: const Timeout(Duration(seconds: 10)));
 
-  test('stop waits for an in-flight frame before leaving DIY mode', () async () {
+  test('identical frames are refreshed on the panel', () async {
+    final (link, device, player) = _player(null);
+    await player.play(_StaticScene());
+    await Future.delayed(const Duration(milliseconds: 55));
+    await player.stop();
+    await device.close();
+    expect(link.liveFrames, greaterThan(1));
+  }, timeout: const Timeout(Duration(seconds: 5)));
+
+  test('stop waits for an in-flight frame before leaving DIY mode', () async {
     final (link, device, player) = _player(null);
     link.liveGate = Completer<void>();
     await player.play(_ChangingScene());

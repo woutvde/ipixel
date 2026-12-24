@@ -28,7 +28,7 @@ Pieces worth reusing when adding features. Reuse these before writing new code.
 | `PixelFont` (4 sizes) + `Marquee` | fonts.dart | crisp text on the panel; `tools/gen_pixel_fonts.py` regenerates the tables |
 | `Icons8` | icons.dart | 8×8 glyphs for signs/status |
 | `Scene` / `SimpleScene` / `SceneInput` | scene.dart | the contract for a new effect, widget or game |
-| `LivePlayer` | player.dart | streaming any scene; dedups identical frames |
+| `LivePlayer` | player.dart | streaming every scene frame to keep the panel refreshed |
 | `sceneCatalog` | catalog.dart | register new scenes here to appear in the Fun page |
 | `GameScene` (auto-pilot after idle, `touched()`, `autoRestart()`) + `_gameOver()` | scenes/games.dart | base for any new game |
 | `LivePlayer.speed` / `.brightness` | player.dart | global knobs; don't re-implement per scene |
