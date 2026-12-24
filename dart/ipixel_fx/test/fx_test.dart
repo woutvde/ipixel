@@ -149,7 +149,8 @@ void main() {
       final expectedColor = scene is SimpleScene && !colorless.contains(entry.name);
       expect(scene.supportsColor, expectedColor, reason: '${entry.name} color');
       expect(scene.supportsText, withText.contains(entry.name), reason: '${entry.name} text');
-      expect(scene.supportsAutoPlay, scene is GameScene, reason: '${entry.name} autoplay');
+      final expectedAutoPlay = scene is GameScene && scene is! SlotsScene;
+      expect(scene.supportsAutoPlay, expectedAutoPlay, reason: '${entry.name} autoplay');
     }
     final text = TextFxScene();
     text.setParam('style', 'scroll');
@@ -293,16 +294,17 @@ void main() {
     expect(loss.credits, 19);
   });
 
-  test('Slots auto-play starts after the idle delay', () {
+  test('Slots only starts after action input, even when autoplay was requested', () {
     final scene = SlotsScene(random: _SequenceRandom([5, 0, 1]))..init(64, 16);
     final canvas = PanelCanvas(64, 16);
     scene.setParam('auto', true);
-    var started = false;
-    for (var frame = 0; frame <= 60 && !started; frame++) {
+    for (var frame = 0; frame <= 600; frame++) {
       scene.draw(canvas, frame / 15, frame == 0 ? 0 : 1 / 15);
-      started = scene.spinning;
     }
-    expect(started, isTrue);
+    expect(scene.spinning, isFalse);
+    expect(scene.credits, 20);
+    scene.onInput(SceneInput.action);
+    expect(scene.spinning, isTrue);
     expect(scene.credits, 19);
   });
 }

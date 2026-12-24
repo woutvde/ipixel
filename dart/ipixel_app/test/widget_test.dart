@@ -387,6 +387,22 @@ void main() {
     }
   });
 
+  testWidgets('slots offers only manual action and starts when pressed', (tester) async {
+    final session = await pumpFunPage(tester);
+    try {
+      await selectFunScene(tester, session, 'Games', 'Slots', 'Slots');
+      expect(find.widgetWithText(FilterChip, 'Auto-play'), findsNothing);
+      expect(find.text('Space = spin / stop · Esc = reset'), findsOneWidget);
+      final scene = session.player.scene as SlotsScene;
+      expect(scene.spinning, isFalse);
+      await tester.tap(find.byIcon(Icons.circle_outlined));
+      await tester.pump();
+      expect(scene.spinning, isTrue);
+    } finally {
+      await disposeFunPage(tester, session);
+    }
+  });
+
   testWidgets('rejected deletion keeps the local program metadata', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final link = FakeLink()..statuses[Cmd.deleteSlots] = 0;

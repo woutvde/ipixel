@@ -743,6 +743,10 @@ class SlotsScene extends GameScene {
   String get name => 'Slots';
   @override
   double get fps => 15;
+  @override
+  bool get supportsAutoPlay => false;
+  @override
+  bool get autoPilot => false;
 
   @override
   void init(int width, int height) {

@@ -130,7 +130,7 @@ class _FunPageState extends State<FunPage> with RunAction {
     if (scene is BreakoutScene) return 'Left/right = paddle · Space = launch · Esc = reset · idle 3 s = auto-play';
     if (scene is FlappyScene) return 'Space / up = flap · Esc = reset · idle 3 s = auto-play';
     if (scene is TetrisScene) return 'Arrows / WASD = move/drop · Space = rotate · Esc = reset · idle 3 s = auto-play';
-    if (scene is SlotsScene) return 'Space = spin / stop · Esc = reset · idle 3 s = auto-play';
+    if (scene is SlotsScene) return 'Space = spin / stop · Esc = reset';
     return 'Space = action · Esc = reset';
   }
 

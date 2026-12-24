@@ -297,7 +297,7 @@ class GengarScene extends SimpleScene {
 
 class PikachuScene extends SimpleScene {
   static const _loopSeconds = 4.0;
-  static const _blinks = [(3.55, 3.80)];
+  static const _blinks = [(0.8, 1.1), (2.2, 2.5), (3.55, 3.85)];
   PikachuScene() : super(color: 0xF04048);
   @override
   String get name => 'Pikachu';
