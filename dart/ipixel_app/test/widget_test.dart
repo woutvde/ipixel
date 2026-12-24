@@ -14,6 +14,7 @@ import 'package:ipixel_app/pages/text_page.dart';
 import 'package:ipixel_app/programs_store.dart';
 import 'package:ipixel_app/session.dart';
 import 'package:ipixel_app/transport.dart';
+import 'package:ipixel_fx/ipixel_fx.dart';
 import 'package:ipixel_protocol/ipixel_protocol.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -104,6 +105,39 @@ Future<Session> connectedSession(FakeLink link) async {
   final device = IPixelDevice(link);
   await device.handshake();
   return Session(device, 'test');
+}
+
+Future<Session> pumpFunPage(WidgetTester tester) async {
+  SharedPreferences.setMockInitialValues({});
+  final link = FakeLink();
+  late Session session;
+  await tester.runAsync(() async => session = await connectedSession(link));
+  await tester.pumpWidget(MaterialApp(home: Scaffold(body: FunPage(session: session))));
+  await tester.pump();
+  return session;
+}
+
+Future<void> selectFunScene(WidgetTester tester, Session session, String group, String name, String sceneName) async {
+  await tester.tap(find.text(group));
+  await tester.pump();
+  await tester.scrollUntilVisible(find.text(name), 200);
+  await tester.tap(find.text(name));
+  await tester.pump();
+  for (var i = 0; i < 40 && (session.player.scene?.name != sceneName || find.textContaining('$name ·').evaluate().isEmpty); i++) {
+    await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 25)));
+    await tester.pump(const Duration(milliseconds: 25));
+  }
+  expect(session.player.scene?.name, sceneName);
+  expect(find.textContaining('$name ·'), findsOneWidget);
+  await tester.pump();
+}
+
+Future<void> disposeFunPage(WidgetTester tester, Session session) async {
+  final stop = session.player.stop();
+  await tester.pump(const Duration(seconds: 10));
+  await tester.runAsync(() => stop);
+  await tester.runAsync(() => session.dispose());
+  await tester.pumpWidget(const SizedBox());
 }
 
 void main() {
@@ -247,6 +281,110 @@ void main() {
     await tester.runAsync(() => session.dispose());
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
+  });
+
+  testWidgets('countdown date and label can be edited', (tester) async {
+    final session = await pumpFunPage(tester);
+    try {
+      await selectFunScene(tester, session, 'Clocks', 'Countdown to date', 'Countdown to date');
+      expect(find.byKey(const Key('countdown-target')), findsOneWidget);
+      expect((session.player.scene as CountdownScene).label, 'NEW YEAR');
+      expect(tester.widget<TextField>(find.byKey(const Key('scene-text'))).controller?.text, 'NEW YEAR');
+      await tester.enterText(find.byKey(const Key('scene-text')), 'BIRTHDAY');
+      await tester.tap(find.byKey(const Key('countdown-target')));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump();
+      await tester.tap(find.text('15'));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump();
+      await tester.tap(find.text('OK'));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump();
+      final scene = session.player.scene as CountdownScene;
+      expect(scene.target.day, 15);
+      expect(scene.label, 'BIRTHDAY');
+    } finally {
+      await disposeFunPage(tester, session);
+    }
+  });
+
+  testWidgets('icon parade hides text and color controls it does not use', (tester) async {
+    final session = await pumpFunPage(tester);
+    try {
+      await selectFunScene(tester, session, 'Text', 'Icon parade', 'Icon parade');
+      expect(find.byType(TextField), findsNothing);
+      expect(find.byType(ColorRow), findsNothing);
+    } finally {
+      await disposeFunPage(tester, session);
+    }
+  });
+
+  testWidgets('plasma hides its unused color control', (tester) async {
+    final session = await pumpFunPage(tester);
+    try {
+      await selectFunScene(tester, session, 'Effects', 'Plasma', 'Plasma');
+      expect(find.byType(ColorRow), findsNothing);
+    } finally {
+      await disposeFunPage(tester, session);
+    }
+  });
+
+  testWidgets('text effect color control follows the selected style', (tester) async {
+    final session = await pumpFunPage(tester);
+    try {
+      await selectFunScene(tester, session, 'Text', 'Text effects', 'Text effects');
+      expect(find.byType(ColorRow), findsNothing);
+      await tester.tap(find.text('scroll'));
+      await tester.pump();
+      expect(find.byType(ColorRow), findsOneWidget);
+      await tester.tap(find.text('fire'));
+      await tester.pump();
+      expect(find.byType(ColorRow), findsNothing);
+    } finally {
+      await disposeFunPage(tester, session);
+    }
+  });
+
+  testWidgets('progress bar value slider updates the scene', (tester) async {
+    final session = await pumpFunPage(tester);
+    try {
+      await selectFunScene(tester, session, 'Widgets', 'Progress bar', 'Progress bar');
+      final slider = tester.widget<Slider>(find.byKey(const Key('progress-value')));
+      slider.onChanged!(0.75);
+      await tester.pump();
+      expect((session.player.scene as ProgressScene).value, 0.75);
+    } finally {
+      await disposeFunPage(tester, session);
+    }
+  });
+
+  testWidgets('game controls match autoplay and color support and real input disables autoplay', (tester) async {
+    final session = await pumpFunPage(tester);
+    try {
+      await selectFunScene(tester, session, 'Games', 'Snake', 'Snake');
+      expect(find.byType(ColorRow), findsNothing);
+      final chip = find.widgetWithText(FilterChip, 'Auto-play');
+      expect(chip, findsOneWidget);
+      await tester.tap(chip);
+      await tester.pump();
+      expect((session.player.scene as GameScene).autoplay, isTrue);
+      await tester.tap(find.byIcon(Icons.circle_outlined));
+      await tester.pump();
+      expect((session.player.scene as GameScene).autoplay, isFalse);
+      expect(tester.widget<FilterChip>(chip).selected, isFalse);
+    } finally {
+      await disposeFunPage(tester, session);
+    }
+  });
+
+  testWidgets('pomodoro timer does not offer game autoplay', (tester) async {
+    final session = await pumpFunPage(tester);
+    try {
+      await selectFunScene(tester, session, 'Clocks', 'Pomodoro timer', 'Timer');
+      expect(find.widgetWithText(FilterChip, 'Auto-play'), findsNothing);
+    } finally {
+      await disposeFunPage(tester, session);
+    }
   });
 
   testWidgets('rejected deletion keeps the local program metadata', (tester) async {

@@ -125,6 +125,108 @@ void main() {
     expect(_maxLit(canvas, false), greaterThanOrEqualTo(3));
   });
 
+  test('catalog capabilities match the controls each scene implements', () {
+    const colorless = {
+      'Plasma',
+      'Fire',
+      'Rainbow',
+      'Starfield',
+      'Sparkle',
+      'Bouncing balls',
+      'Lava lamp',
+      'Fireworks',
+      'DVD bounce',
+      'Gengar',
+      'Pikachu',
+      'Cityscape',
+      'Text effects',
+      'Icon parade',
+      'Music meter',
+    };
+    const withText = {'Text effects', 'Ticker', 'Progress bar', 'Countdown to date'};
+    for (final entry in sceneCatalog) {
+      final scene = entry.create();
+      final expectedColor = scene is SimpleScene && !colorless.contains(entry.name);
+      expect(scene.supportsColor, expectedColor, reason: '${entry.name} color');
+      expect(scene.supportsText, withText.contains(entry.name), reason: '${entry.name} text');
+      expect(scene.supportsAutoPlay, scene is GameScene, reason: '${entry.name} autoplay');
+    }
+    final text = TextFxScene();
+    text.setParam('style', 'scroll');
+    expect(text.supportsColor, isTrue);
+    text.setParam('style', 'fire');
+    expect(text.supportsColor, isFalse);
+  });
+
+  test('Progress value param updates and clamps the displayed value', () {
+    final scene = ProgressScene();
+    scene.setParam('value', 0.75);
+    expect(scene.value, 0.75);
+    scene.setParam('value', 2);
+    expect(scene.value, 1);
+    scene.setParam('value', -1);
+    expect(scene.value, 0);
+  });
+
+  test('Back resets Snake to its initial head position', () {
+    final scene = SnakeScene()..init(16, 16);
+    final canvas = PanelCanvas(16, 16);
+    scene.draw(canvas, 0, 0);
+    scene.draw(canvas, 1 / 6, 1 / 6);
+    scene.onInput(SceneInput.back);
+    scene.draw(canvas, 2 / 6, 0);
+    expect(canvas.get(9, 8), 0xFFFFFF);
+    expect(canvas.get(10, 8), isNot(0xFFFFFF));
+  });
+
+  test('Back resets Pong paddles and accepts the input', () {
+    final scene = PongScene()..init(64, 16);
+    final canvas = PanelCanvas(64, 16);
+    scene.draw(canvas, 0, 0);
+    scene.onInput(SceneInput.up);
+    scene.draw(canvas, 0.1, 0.1);
+    expect(scene.onInput(SceneInput.back), isTrue);
+    scene.draw(canvas, 0, 0);
+    expect(canvas.get(0, 4), 0);
+    expect(canvas.get(0, 6), 0x40C0FF);
+  });
+
+  test('Back restores the initial Breakout board', () {
+    final scene = BreakoutScene()..init(32, 16);
+    final canvas = PanelCanvas(32, 16);
+    scene.draw(canvas, 0, 0);
+    final initial = canvas.snapshot();
+    scene.onInput(SceneInput.right);
+    scene.onInput(SceneInput.action);
+    scene.draw(canvas, 0.1, 0.1);
+    scene.onInput(SceneInput.back);
+    scene.draw(canvas, 0, 0);
+    expect(canvas.rgbBytes, initial);
+  });
+
+  test('Back resets Flappy to its ready position', () {
+    final scene = FlappyScene()..init(32, 16);
+    final canvas = PanelCanvas(32, 16);
+    scene.onInput(SceneInput.action);
+    scene.draw(canvas, 0.1, 0.1);
+    scene.onInput(SceneInput.back);
+    scene.draw(canvas, 0, 0);
+    expect(canvas.get(3, 8), 0xFFE000);
+    expect(canvas.get(4, 8), 0xFF8000);
+  });
+
+  test('Back restores the initial Tetris well', () {
+    final scene = TetrisScene(random: _SequenceRandom([0]))..init(16, 32);
+    final canvas = PanelCanvas(16, 32);
+    scene.draw(canvas, 0, 0);
+    final initial = canvas.snapshot();
+    scene.onInput(SceneInput.down);
+    scene.draw(canvas, 0.125, 0.125);
+    scene.onInput(SceneInput.back);
+    scene.draw(canvas, 0, 0);
+    expect(canvas.rgbBytes, initial);
+  });
+
   test('Slots is registered as an interactive game', () {
     final entry = sceneCatalog.singleWhere((e) => e.name == 'Slots');
     expect(entry.group, 'Games');

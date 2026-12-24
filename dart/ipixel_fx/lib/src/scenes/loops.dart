@@ -280,6 +280,8 @@ class GengarScene extends SimpleScene {
   @override
   String get name => 'Gengar';
   @override
+  bool get supportsColor => false;
+  @override
   double get fps => 10;
   @override
   Duration? get loopDuration => const Duration(seconds: 4);
@@ -299,6 +301,8 @@ class PikachuScene extends SimpleScene {
   PikachuScene() : super(color: 0xF04048);
   @override
   String get name => 'Pikachu';
+  @override
+  bool get supportsColor => false;
   @override
   double get fps => 10;
   @override
@@ -338,6 +342,8 @@ class CityscapeScene extends SimpleScene {
   static const _buildings = [(5, 7), (7, 11), (6, 8), (9, 13), (5, 10), (8, 6), (7, 12), (6, 9), (8, 14), (5, 7)];
   @override
   String get name => 'Cityscape';
+  @override
+  bool get supportsColor => false;
   @override
   double get fps => 10;
   @override

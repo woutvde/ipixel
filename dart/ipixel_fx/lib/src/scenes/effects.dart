@@ -9,6 +9,8 @@ class PlasmaScene extends SimpleScene {
   @override
   String get name => 'Plasma';
   @override
+  bool get supportsColor => false;
+  @override
   Duration? get loopDuration => const Duration(seconds: 8);
   @override
   void draw(PanelCanvas c, double t, double dt) {
@@ -29,6 +31,8 @@ class PlasmaScene extends SimpleScene {
 class FireScene extends SimpleScene {
   @override
   String get name => 'Fire';
+  @override
+  bool get supportsColor => false;
   @override
   double get fps => 12;
   late List<int> _heat;
@@ -101,6 +105,8 @@ class RainbowScene extends SimpleScene {
   @override
   String get name => 'Rainbow';
   @override
+  bool get supportsColor => false;
+  @override
   Duration? get loopDuration => const Duration(seconds: 3);
   @override
   void draw(PanelCanvas c, double t, double dt) {
@@ -117,6 +123,8 @@ class StarfieldScene extends SimpleScene {
   StarfieldScene({super.color = 0xFFFFFF});
   @override
   String get name => 'Starfield';
+  @override
+  bool get supportsColor => false;
   @override
   double get fps => 12;
   final _stars = <List<double>>[]; // x,y,z,tint
@@ -196,6 +204,8 @@ class SparkleScene extends SimpleScene {
   @override
   String get name => 'Sparkle';
   @override
+  bool get supportsColor => false;
+  @override
   double get fps => 10;
   @override
   void draw(PanelCanvas c, double t, double dt) {
@@ -210,6 +220,8 @@ class SparkleScene extends SimpleScene {
 class BallsScene extends SimpleScene {
   @override
   String get name => 'Bouncing balls';
+  @override
+  bool get supportsColor => false;
   @override
   double get fps => 12;
   final _b = <List<double>>[]; // x,y,vx,vy,hue
@@ -287,6 +299,8 @@ class LavaScene extends SimpleScene {
   static const _loopSeconds = 8.0;
   @override
   String get name => 'Lava lamp';
+  @override
+  bool get supportsColor => false;
   @override
   Duration? get loopDuration => const Duration(seconds: 8);
   @override
@@ -405,6 +419,8 @@ class FireworksScene extends SimpleScene {
   @override
   String get name => 'Fireworks';
   @override
+  bool get supportsColor => false;
+  @override
   double get fps => 15;
   final _rockets = <List<double>>[]; // x,y,vy,targetY,hue
   final _sparks = <List<double>>[]; // x,y,vx,vy,life,hue
@@ -505,6 +521,8 @@ class RippleScene extends SimpleScene {
 class DvdScene extends SimpleScene {
   @override
   String get name => 'DVD bounce';
+  @override
+  bool get supportsColor => false;
   @override
   double get fps => 15;
   double _x = 0, _y = 0, _vx = 0, _vy = 0, _hue = 0;

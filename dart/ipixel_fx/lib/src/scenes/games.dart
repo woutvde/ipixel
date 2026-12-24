@@ -16,6 +16,8 @@ void _gameOver(PanelCanvas c, int score) {
 abstract class GameScene extends Scene {
   bool autoplay = false;
   double _lastInput = -100, _now = 0;
+  @override
+  bool get supportsAutoPlay => true;
   double get idleSeconds => 3;
   bool get autoPilot => autoplay || _now - _lastInput > idleSeconds;
 
@@ -84,6 +86,10 @@ class SnakeScene extends GameScene {
   @override
   bool onInput(SceneInput input) {
     touched();
+    if (input == SceneInput.back) {
+      _reset();
+      return true;
+    }
     final d = switch (input) {
       SceneInput.up => (0, -1),
       SceneInput.down => (0, 1),
@@ -165,7 +171,12 @@ class PongScene extends GameScene {
   void init(int width, int height) {
     _w = width;
     _h = height;
-    _p1 = _p2 = (height - _ph) / 2;
+    _reset();
+  }
+
+  void _reset() {
+    _s1 = _s2 = 0;
+    _p1 = _p2 = (_h - _ph) / 2;
     _serve();
   }
 
@@ -179,6 +190,10 @@ class PongScene extends GameScene {
   @override
   bool onInput(SceneInput input) {
     touched();
+    if (input == SceneInput.back) {
+      _reset();
+      return true;
+    }
     if (input == SceneInput.up) _p1 = math.max(0, _p1 - 2);
     if (input == SceneInput.down) _p1 = math.min(_h - _ph.toDouble(), _p1 + 2);
     return input == SceneInput.up || input == SceneInput.down;
@@ -258,6 +273,7 @@ class BreakoutScene extends GameScene {
     _dead = false;
     _px = (_w - _pw) / 2;
     _launched = false;
+    _idle = 0;
   }
 
   void _launch() {
@@ -269,6 +285,10 @@ class BreakoutScene extends GameScene {
   @override
   bool onInput(SceneInput input) {
     touched();
+    if (input == SceneInput.back) {
+      _reset();
+      return true;
+    }
     if (input == SceneInput.left) _px = math.max(0, _px - 2);
     if (input == SceneInput.right) _px = math.min(_w - _pw.toDouble(), _px + 2);
     if (input == SceneInput.action) {
@@ -382,6 +402,10 @@ class FlappyScene extends GameScene {
   @override
   bool onInput(SceneInput input) {
     touched();
+    if (input == SceneInput.back) {
+      _reset();
+      return true;
+    }
     if (input == SceneInput.action || input == SceneInput.up) {
       _dead ? _reset() : _flap();
       return true;
@@ -604,6 +628,10 @@ class TetrisScene extends GameScene {
   @override
   bool onInput(SceneInput input) {
     touched();
+    if (input == SceneInput.back) {
+      _reset();
+      return true;
+    }
     if (_dead) {
       if (input == SceneInput.action) _reset();
       return true;
