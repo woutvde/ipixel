@@ -25,6 +25,7 @@ class FakeLink implements BleLink {
   final statuses = <int, int>{};
   final _ctrl = StreamController<Uint8List>.broadcast();
   final writes = <Uint8List>[];
+  final packets = <Uint8List>[];
   bool disconnected = false;
   int _need = 0;
   int _uploadTotal = 0, _uploadReceived = 0;
@@ -43,6 +44,7 @@ class FakeLink implements BleLink {
     if (_need == 0 && _buf.length >= 2) _need = _buf[0] | _buf[1] << 8;
     if (_need > 0 && _buf.length >= _need) {
       final packet = _buf.sublist(0, _need);
+      packets.add(Uint8List.fromList(packet));
       final cmd = packet[2] | packet[3] << 8;
       var status = 1;
       if (cmd == 0x0003 || cmd == 0x0100) {
@@ -121,6 +123,9 @@ Future<void> selectFunScene(WidgetTester tester, Session session, String group, 
   await tester.tap(find.text(group));
   await tester.pump();
   await tester.scrollUntilVisible(find.text(name), 200);
+  await tester.pump();
+  await tester.ensureVisible(find.text(name));
+  await tester.pump();
   await tester.tap(find.text(name));
   await tester.pump();
   for (var i = 0; i < 40 && (session.player.scene?.name != sceneName || find.textContaining('$name ·').evaluate().isEmpty); i++) {
@@ -281,6 +286,24 @@ void main() {
     await tester.runAsync(() => session.dispose());
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
+  });
+
+  testWidgets('Pikachu keeps refreshing the panel after switching effects', (tester) async {
+    final session = await pumpFunPage(tester);
+    final link = session.device.link as FakeLink;
+    int liveFrames() => link.packets.where((p) => p.length >= 4 && p[2] == 0 && p[3] == 0).length;
+    try {
+      await selectFunScene(tester, session, 'Effects', 'Plasma', 'Plasma');
+      await selectFunScene(tester, session, 'Effects', 'Pikachu', 'Pikachu');
+      final before = liveFrames();
+      for (var i = 0; i < 10; i++) {
+        await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 50)));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(liveFrames() - before, greaterThan(1));
+    } finally {
+      await disposeFunPage(tester, session);
+    }
   });
 
   testWidgets('countdown date and label can be edited', (tester) async {

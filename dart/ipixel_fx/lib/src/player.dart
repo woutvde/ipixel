@@ -8,7 +8,7 @@ import 'scene.dart';
 /// Runs a [Scene] and streams its frames to the panel as live RGB frames.
 ///
 /// Frames are sent back-to-back (each one waits for the panel's ack), capped at the
-/// scene's fps. Identical consecutive frames are skipped, so static scenes cost nothing.
+/// scene's fps.
 class LivePlayer {
   final IPixelDevice device;
   final void Function(PanelCanvas frame)? onFrame;
@@ -52,7 +52,6 @@ class LivePlayer {
   Future<void> _loop(Scene scene) async {
     final start = Stopwatch()..start();
     var last = 0.0, sceneT = 0.0;
-    List<int>? prev;
     while (_running && identical(_scene, scene)) {
       final t = start.elapsedMicroseconds / 1e6;
       final dt = (t - last).clamp(0.0, 0.5) * speed;
@@ -67,14 +66,11 @@ class LivePlayer {
           bytes[i] = (bytes[i] * brightness).round();
         }
       }
-      if (prev == null || !_same(bytes, prev)) {
-        try {
-          await device.showRgb(bytes);
-          prev = bytes;
-          _sent++;
-        } catch (_) {
-          // missed ack: keep going, the next frame will refresh the panel
-        }
+      try {
+        await device.showRgb(bytes);
+        _sent++;
+      } catch (_) {
+        // missed ack: keep going, the next frame will refresh the panel
       }
       if (_fpsClock.elapsedMilliseconds >= 2000) {
         onFps?.call(_sent * 1000 / _fpsClock.elapsedMilliseconds);
@@ -87,14 +83,6 @@ class LivePlayer {
       final spent = (start.elapsedMicroseconds / 1000 - t * 1000).round();
       if (frameMs > spent) await Future.delayed(Duration(milliseconds: frameMs - spent));
     }
-  }
-
-  static bool _same(List<int> a, List<int> b) {
-    if (a.length != b.length) return false;
-    for (var i = 0; i < a.length; i++) {
-      if (a[i] != b[i]) return false;
-    }
-    return true;
   }
 
   void input(SceneInput i) => _scene?.onInput(i);
