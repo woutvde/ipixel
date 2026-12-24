@@ -23,13 +23,18 @@ class FunPage extends StatefulWidget {
 class _FunPageState extends State<FunPage> with RunAction {
   String _group = sceneGroups.first;
   SceneEntry? _current;
+  Scene? _scene;
   ui.Image? _preview;
   Color _color = Colors.amber;
   String _text = 'HELLO';
+  String _countdownLabel = 'NEW YEAR';
   String _style = 'rainbow';
   bool _auto = false;
+  late DateTime _countdownTarget;
+  double _progress = 0.42;
   Duration? _loopDuration;
   final _textCtrl = TextEditingController(text: 'HELLO');
+  final _countdownLabelCtrl = TextEditingController(text: 'NEW YEAR');
   Timer? _fpsTimer;
   double _speed = 1, _brightness = 1;
   bool _previewBusy = false;
@@ -52,6 +57,7 @@ class _FunPageState extends State<FunPage> with RunAction {
     s.frameListeners.remove(_onFrame);
     _fpsTimer?.cancel();
     _textCtrl.dispose();
+    _countdownLabelCtrl.dispose();
     _preview?.dispose();
     super.dispose();
   }
@@ -76,19 +82,56 @@ class _FunPageState extends State<FunPage> with RunAction {
     if (busy) return;
     await s.mic.stop();
     final scene = e.create();
+    if (scene is ProgressScene) _progress = scene.value;
+    if (scene is CountdownScene) _countdownTarget = scene.target;
     _applyParams(scene);
     await player.play(scene);
+    if (!mounted) return;
     setState(() {
       _current = e;
+      _scene = scene;
       _loopDuration = scene.loopDuration;
     });
   }
 
   void _applyParams(Scene scene) {
-    scene.setParam('color', colorToInt(_color));
-    scene.setParam('text', _text);
-    scene.setParam('style', _style);
-    scene.setParam('auto', _auto);
+    if (scene is TextFxScene) scene.setParam('style', _style);
+    if (scene.supportsColor) scene.setParam('color', colorToInt(_color));
+    if (scene.supportsText) scene.setParam('text', scene is CountdownScene ? _countdownLabel : _text);
+    if (scene.supportsAutoPlay) scene.setParam('auto', _auto);
+    if (scene is CountdownScene) scene.setParam('target', _countdownTarget);
+    if (scene is ProgressScene) scene.setParam('value', _progress);
+  }
+
+  Future<void> _pickCountdownDate() async {
+    final scene = _scene;
+    if (scene is! CountdownScene) return;
+    final now = DateTime.now();
+    final firstDate = DateTime(now.year - 10);
+    final lastDate = DateTime(now.year + 100);
+    final initialDate = _countdownTarget.isBefore(firstDate) || _countdownTarget.isAfter(lastDate) ? now : _countdownTarget;
+    final date = await showDatePicker(context: context, initialDate: initialDate, firstDate: firstDate, lastDate: lastDate);
+    if (date == null || !mounted) return;
+    setState(() => _countdownTarget = date);
+    player.setParam('target', date);
+  }
+
+  void _sendInput(SceneInput input) {
+    player.input(input);
+    if (_auto && (_scene?.supportsAutoPlay ?? false)) setState(() => _auto = false);
+  }
+
+  String get _inputHelp {
+    final scene = _scene;
+    if (scene is TimerScene) return 'Space = start/pause · up/down = ±1 min · Esc = reset';
+    if (scene is StopwatchScene) return 'Space = start/stop · Esc = reset';
+    if (scene is PongScene) return 'Up/down or W/S = paddle · Esc = reset · idle 3 s = auto-play';
+    if (scene is SnakeScene) return 'Arrows / WASD = steer · Esc = reset · idle 3 s = auto-play';
+    if (scene is BreakoutScene) return 'Left/right = paddle · Space = launch · Esc = reset · idle 3 s = auto-play';
+    if (scene is FlappyScene) return 'Space / up = flap · Esc = reset · idle 3 s = auto-play';
+    if (scene is TetrisScene) return 'Arrows / WASD = move/drop · Space = rotate · Esc = reset · idle 3 s = auto-play';
+    if (scene is SlotsScene) return 'Space = spin / stop · Esc = reset';
+    return 'Space = action · Esc = reset';
   }
 
   Future<void> _store() async {
@@ -124,8 +167,10 @@ class _FunPageState extends State<FunPage> with RunAction {
 
   Future<void> _stop() async {
     await player.stop();
+    if (!mounted) return;
     setState(() {
       _current = null;
+      _scene = null;
       _loopDuration = null;
       _preview = null;
     });
@@ -145,7 +190,7 @@ class _FunPageState extends State<FunPage> with RunAction {
       _ => null,
     };
     if (i == null) return false;
-    player.input(i);
+    _sendInput(i);
     return true;
   }
 
@@ -153,7 +198,8 @@ class _FunPageState extends State<FunPage> with RunAction {
   Widget build(BuildContext context) {
     final p = s.panel;
     final entries = sceneCatalog.where((e) => e.group == _group).toList();
-    final usesText = _current != null && (_current!.group == 'Text' || _current!.name == 'Progress bar');
+    final scene = _scene;
+    final usesText = scene?.supportsText ?? false;
     return PageBody(children: [
         PixelPreview(image: _preview, aspect: p.width / p.height),
         const SizedBox(height: 8),
@@ -166,18 +212,19 @@ class _FunPageState extends State<FunPage> with RunAction {
         ]),
         if (_current?.interactive ?? false) ...[
           const SizedBox(height: 8),
-          Center(child: _DPad(onInput: player.input)),
+          Center(child: _DPad(onInput: _sendInput)),
           Center(
             child: Wrap(spacing: 12, crossAxisAlignment: WrapCrossAlignment.center, children: [
-              FilterChip(
-                label: const Text('Auto-play'),
-                selected: _auto,
-                onSelected: (v) {
-                  setState(() => _auto = v);
-                  player.setParam('auto', v);
-                },
-              ),
-              const Text('Keys: arrows / WASD, space = action, esc = reset · idle 3 s = auto-play', style: TextStyle(fontSize: 11)),
+              if (scene?.supportsAutoPlay ?? false)
+                FilterChip(
+                  label: const Text('Auto-play'),
+                  selected: _auto,
+                  onSelected: (v) {
+                    setState(() => _auto = v);
+                    player.setParam('auto', v);
+                  },
+                ),
+              Text(_inputHelp, style: const TextStyle(fontSize: 11)),
             ]),
           ),
         ],
@@ -199,24 +246,65 @@ class _FunPageState extends State<FunPage> with RunAction {
               ),
             ),
           ]),
-          ColorRow(
-              value: _color,
-              onChanged: (c) {
-                setState(() => _color = c);
-                player.setParam('color', colorToInt(c));
-              }),
+          if (scene?.supportsColor ?? false)
+            ColorRow(
+                value: _color,
+                onChanged: (c) {
+                  setState(() => _color = c);
+                  player.setParam('color', colorToInt(c));
+                }),
           if (usesText) ...[
             const SizedBox(height: 8),
             TextField(
-              controller: _textCtrl,
-              decoration: const InputDecoration(labelText: 'Text', border: OutlineInputBorder(), isDense: true),
+              key: const Key('scene-text'),
+              controller: scene is CountdownScene ? _countdownLabelCtrl : _textCtrl,
+              decoration: InputDecoration(
+                  labelText: scene is CountdownScene ? 'Label' : 'Text', border: const OutlineInputBorder(), isDense: true),
               onChanged: (v) {
-                _text = v;
+                if (scene is CountdownScene) {
+                  _countdownLabel = v;
+                } else {
+                  _text = v;
+                }
                 player.setParam('text', v);
               },
             ),
           ],
-          if (_current!.name == 'Text effects') ...[
+          if (scene is CountdownScene) ...[
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              key: const Key('countdown-target'),
+              onPressed: _pickCountdownDate,
+              icon: const Icon(Icons.event),
+              label: Text(
+                'Target date: ${_countdownTarget.year}-'
+                '${_countdownTarget.month.toString().padLeft(2, '0')}-'
+                '${_countdownTarget.day.toString().padLeft(2, '0')}',
+              ),
+            ),
+          ],
+          if (scene is ProgressScene) ...[
+            const SizedBox(height: 8),
+            Row(children: [
+              const Text('Value'),
+              Expanded(
+                child: Slider(
+                  key: const Key('progress-value'),
+                  value: _progress,
+                  min: 0,
+                  max: 1,
+                  divisions: 20,
+                  label: '${(_progress * 100).round()}%',
+                  onChanged: (v) {
+                    setState(() => _progress = v);
+                    player.setParam('value', v);
+                  },
+                ),
+              ),
+              Text('${(_progress * 100).round()}%'),
+            ]),
+          ],
+          if (scene is TextFxScene) ...[
             const SizedBox(height: 8),
             Wrap(spacing: 6, children: [
               for (final st in TextFxScene.styles)
@@ -226,6 +314,7 @@ class _FunPageState extends State<FunPage> with RunAction {
                     onSelected: (_) {
                       setState(() => _style = st);
                       player.setParam('style', st);
+                      if (scene.supportsColor) player.setParam('color', colorToInt(_color));
                     }),
             ]),
           ],

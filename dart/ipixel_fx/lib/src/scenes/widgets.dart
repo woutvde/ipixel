@@ -20,6 +20,8 @@ class TickerScene extends SimpleScene {
   @override
   double get fps => 10;
   @override
+  bool get supportsText => true;
+  @override
   void setParam(String key, Object value) {
     super.setParam(key, value);
     if (key == 'text' && value is String) text = value;
@@ -97,10 +99,12 @@ class ProgressScene extends SimpleScene {
   @override
   double get fps => 4;
   @override
+  bool get supportsText => true;
+  @override
   void setParam(String key, Object value) {
     final v = value;
     super.setParam(key, v);
-    if (key == 'value' && v is num) value = v.toDouble().clamp(0, 1);
+    if (key == 'value' && v is num) this.value = v.toDouble().clamp(0, 1);
     if (key == 'text' && v is String) text = v;
   }
 
@@ -131,6 +135,8 @@ class VuMeterScene extends SimpleScene {
   String get name => 'Music meter';
   @override
   double get fps => 15;
+  @override
+  bool get supportsColor => false;
   @override
   void setParam(String key, Object value) {
     final v = value;
@@ -168,6 +174,8 @@ class CountdownScene extends SimpleScene {
   String get name => 'Countdown to date';
   @override
   double get fps => 1;
+  @override
+  bool get supportsText => true;
   @override
   void setParam(String key, Object value) {
     final v = value;

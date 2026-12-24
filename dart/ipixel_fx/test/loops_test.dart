@@ -80,16 +80,20 @@ void main() {
     expect(next.rgbBytes, open.rgbBytes);
   });
 
-  test('Pikachu close-up keeps its cheeks while eye highlights blink', () {
+  test('Pikachu blinks early and repeatedly while keeping its cheeks', () {
     final scene = PikachuScene()..init(64, 16);
     final open = _render(scene, 64, 16, 0);
-    final blink = _render(scene, 64, 16, 3.6);
+    final earlyBlink = _render(scene, 64, 16, 0.9);
+    final middleBlink = _render(scene, 64, 16, 2.3);
+    final lateBlink = _render(scene, 64, 16, 3.6);
     final next = _render(scene, 64, 16, 4);
     expect(_colorCount(open, 0xFFD830), greaterThan(0));
     expect(_colorCount(open, 0xF04048), greaterThan(0));
-    expect(_colorCount(blink, 0xF04048), _colorCount(open, 0xF04048));
     expect(_colorCount(open, 0xFFFFFF), greaterThan(0));
-    expect(_colorCount(blink, 0xFFFFFF), 0);
+    for (final blink in [earlyBlink, middleBlink, lateBlink]) {
+      expect(_colorCount(blink, 0xFFFFFF), 0);
+      expect(_colorCount(blink, 0xF04048), _colorCount(open, 0xF04048));
+    }
     expect(next.rgbBytes, open.rgbBytes);
   });
 

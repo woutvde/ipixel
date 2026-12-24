@@ -13,6 +13,10 @@ abstract class Scene {
 
   Duration? get loopDuration => null;
 
+  bool get supportsColor => false;
+  bool get supportsText => false;
+  bool get supportsAutoPlay => false;
+
   /// Called once with the panel size before the first frame.
   void init(int width, int height) {}
 
@@ -37,6 +41,8 @@ class SceneParam {
 abstract class SimpleScene extends Scene {
   int color;
   SimpleScene({this.color = 0xFFFFFF});
+  @override
+  bool get supportsColor => true;
   List<SceneParam> get params => const [];
 
   @override

@@ -17,6 +17,10 @@ class TextFxScene extends SimpleScene {
   String get name => 'Text effects';
   @override
   double get fps => 12;
+  @override
+  bool get supportsText => true;
+  @override
+  bool get supportsColor => style != 'rainbow' && style != 'fire';
   static const styles = ['scroll', 'rainbow', 'typewriter', 'blink', 'bounce', 'wave', 'static', 'fire'];
 
   @override
@@ -124,6 +128,8 @@ class IconParadeScene extends SimpleScene {
   String get name => 'Icon parade';
   @override
   double get fps => 12;
+  @override
+  bool get supportsColor => false;
   late final _icons = Icons8.all.values.toList();
   @override
   void draw(PanelCanvas c, double t, double dt) {
