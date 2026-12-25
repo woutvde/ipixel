@@ -452,6 +452,359 @@ class FlappyScene extends GameScene {
   }
 }
 
+class _ImpactShot {
+  double x, y;
+  _ImpactShot(this.x, this.y);
+}
+
+class _ImpactTarget {
+  double x, y, baseY, phase = 0;
+  final int kind, w, h;
+  final double drift;
+  _ImpactTarget(this.x, this.baseY, this.kind, this.drift, int scale)
+      : y = baseY,
+        w = (kind == 0 ? 5 : 9) * scale,
+        h = 5 * scale;
+}
+
+class _ImpactParticle {
+  double x, y, vx, vy, life;
+  _ImpactParticle(this.x, this.y, this.vx, this.vy, this.life);
+}
+
+const _impactShip = [
+  '..#...',
+  '.####.',
+  '######',
+  '.####.',
+  '..#...',
+];
+const _impactEnemy = [
+  '..#...#..',
+  '.#######.',
+  '##.###.##',
+  '#########',
+  '.##...##.',
+];
+const _impactRockA = [
+  '.###.',
+  '#####',
+  '##.##',
+  '#####',
+  '.###.',
+];
+const _impactRockB = [
+  '.##..',
+  '####.',
+  '.####',
+  '#####',
+  '..##.',
+];
+const _impactLife = [
+  '...#.',
+  '..###',
+  '.#####',
+  '..###',
+  '...#.',
+];
+
+void _drawImpactBitmap(PanelCanvas c, List<String> bitmap, int x, int y, int scale, int color) {
+  for (var row = 0; row < bitmap.length; row++) {
+    for (var col = 0; col < bitmap[row].length; col++) {
+      if (bitmap[row][col] == '#') c.fillRect(x + col * scale, y + row * scale, scale, scale, color);
+    }
+  }
+}
+
+class SpaceImpactScene extends GameScene {
+  static const _ink = 0x9BBC0F;
+  final math.Random _random;
+  SpaceImpactScene({math.Random? random}) : _random = random ?? rng;
+
+  late int _w, _h;
+  double _shipY = 0, _cooldown = 0, _invincible = 0, _spawnIn = 0, _terrainOffset = 0;
+  final _shots = <_ImpactShot>[];
+  final _targets = <_ImpactTarget>[];
+  final _particles = <_ImpactParticle>[];
+  int _score = 0, _lives = 3, _level = 1;
+  bool _dead = false;
+
+  @override
+  String get name => 'Space Impact';
+  @override
+  double get fps => 15;
+
+  int get score => _score;
+  int get lives => _lives;
+  double get shipY => _shipY;
+  int get shotCount => _shots.length;
+  List<(double, double)> get targets => [for (final target in _targets) (target.x, target.y)];
+
+  int get _scale => _w >= 96 && _h >= 24 ? 2 : 1;
+  int get _shipW => 6 * _scale;
+  int get _shipH => 5 * _scale;
+  int get _targetH => 5 * _scale;
+  int get _hudH => _h >= 24 ? 7 : 6;
+  int get _terrainBase => _h >= 24 ? 3 : 2;
+  int get _shipX => math.max(1, _w ~/ 12);
+  double get _shipMinY => _hudH.toDouble();
+  double get _shipMaxY => math.max(_shipMinY, (_h - _shipH - 1).toDouble());
+  double get _centerY => ((_shipMinY + _shipMaxY) / 2).round().toDouble();
+  double get _targetMaxY => math.max(_hudH, _h - _terrainBase - _targetH - 1).toDouble();
+
+  @override
+  void init(int width, int height) {
+    _w = width;
+    _h = height;
+    _reset();
+    if (!autoplay) touched();
+  }
+
+  void _reset() {
+    _shipY = _centerY;
+    _cooldown = 0;
+    _invincible = 0;
+    _spawnIn = 1.4;
+    _terrainOffset = 0;
+    _score = 0;
+    _lives = 3;
+    _level = 1;
+    _dead = false;
+    _shots.clear();
+    _targets.clear();
+    _particles.clear();
+    _spawnTarget(_w * 0.68, _centerY + (_shipH - _targetH) / 2, 0, 0);
+    final enemyX = _w >= 48 ? _w - 10 * _scale : _w + 2 * _scale;
+    _spawnTarget(enemyX.toDouble(), null, 1, 1.5);
+  }
+
+  void _spawnTarget(double x, double? y, int kind, double drift) {
+    final range = math.max(1, (_targetMaxY - _hudH + 1).round());
+    final top = y ?? (_hudH + _random.nextInt(range)).toDouble();
+    _targets.add(_ImpactTarget(x, top, kind, drift, _scale));
+  }
+
+  void _fire() {
+    if (_cooldown > 0 || _dead) return;
+    _shots.add(_ImpactShot((_shipX + _shipW).toDouble(), _shipY + _shipH / 2));
+    _cooldown = 0.2;
+  }
+
+  @override
+  bool onInput(SceneInput input) {
+    touched();
+    if (input == SceneInput.back) {
+      _reset();
+      return true;
+    }
+    if (_dead) {
+      if (input == SceneInput.action) _reset();
+      return true;
+    }
+    final step = math.max(1, _h ~/ 16).toDouble();
+    if (input == SceneInput.up) {
+      _shipY = math.max(_shipMinY, _shipY - step);
+      return true;
+    }
+    if (input == SceneInput.down) {
+      _shipY = math.min(_shipMaxY, _shipY + step);
+      return true;
+    }
+    if (input == SceneInput.action) {
+      _fire();
+      return true;
+    }
+    return false;
+  }
+
+  void _burst(double x, double y) {
+    const vectors = [(1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0), (1.0, 1.0), (-1.0, -1.0)];
+    for (var i = 0; i < vectors.length; i++) {
+      final vector = vectors[i];
+      _particles.add(_ImpactParticle(x, y, vector.$1 * 14, vector.$2 * 14, 0.3 + i * 0.025));
+    }
+  }
+
+  void _damage() {
+    if (_invincible > 0 || _dead) return;
+    _lives--;
+    _invincible = 1.5;
+    _burst((_shipX + _shipW / 2).toDouble(), _shipY + _shipH / 2);
+    if (_lives <= 0) {
+      _dead = true;
+      return;
+    }
+    _shipY = _centerY;
+    _targets.removeWhere((target) => target.x < _shipX + 20 * _scale && target.x + target.w > 0);
+  }
+
+  bool _overlapsShip(_ImpactTarget target) =>
+      target.x < _shipX + _shipW &&
+      target.x + target.w > _shipX &&
+      target.y < _shipY + _shipH &&
+      target.y + target.h > _shipY;
+
+  int _terrainTop(int x) {
+    final world = x + _terrainOffset;
+    final amplitude = (_h >= 24 ? 2 : 1) * _scale;
+    final wave = math.sin(world * 0.16) * amplitude + math.sin(world * 0.053 + 1.7) * amplitude;
+    return (_h - _terrainBase + wave).round().clamp(_hudH + _shipH + 1, _h - 1);
+  }
+
+  bool _hitsTerrain() {
+    for (var x = _shipX; x < _shipX + _shipW; x++) {
+      if (_shipY + _shipH - 1 >= _terrainTop(x)) return true;
+    }
+    return false;
+  }
+
+  void _autoPlay(double dt) {
+    final ahead = _targets.where((target) => target.x + target.w >= _shipX).toList()
+      ..sort((a, b) => a.x.compareTo(b.x));
+    var targetY = _centerY;
+    if (ahead.isNotEmpty) {
+      final target = ahead.first;
+      targetY = target.y + (target.h - _shipH) / 2;
+      _fire();
+    }
+    var safeMax = _shipMaxY;
+    for (var x = _shipX; x < _shipX + _shipW; x++) {
+      safeMax = math.min(safeMax, (_terrainTop(x) - _shipH - 1).toDouble());
+    }
+    targetY = targetY.clamp(_shipMinY, math.max(_shipMinY, safeMax));
+    _shipY = (_shipY + (targetY - _shipY).clamp(-dt * 16, dt * 16)).clamp(_shipMinY, _shipMaxY);
+  }
+
+  void _update(double dt) {
+    _cooldown = math.max(0.0, _cooldown - dt);
+    _invincible = math.max(0.0, _invincible - dt);
+    _terrainOffset += dt * (7 + _level);
+    if (autoPilot) _autoPlay(dt);
+
+    for (final target in _targets) {
+      final speed = target.kind == 0 ? 9 + _level * 1.2 : 6 + _level;
+      target.x -= speed * dt;
+      target.phase += dt;
+      target.y = target.baseY + math.sin(target.phase * 2.4) * target.drift;
+    }
+    _targets.removeWhere((target) => target.x + target.w < 0);
+
+    for (final shot in _shots) {
+      shot.x += math.max(30, _w * 0.7) * dt;
+    }
+    for (var i = _shots.length - 1; i >= 0; i--) {
+      final shot = _shots[i];
+      var remove = shot.x > _w + 2;
+      for (var j = _targets.length - 1; j >= 0 && !remove; j--) {
+        final target = _targets[j];
+        if (shot.x < target.x - 1 || shot.x > target.x + target.w + 1 ||
+            shot.y < target.y - 1 || shot.y > target.y + target.h + 1) {
+          continue;
+        }
+        _score += target.kind == 0 ? 10 : 25;
+        _level = 1 + _score ~/ 100;
+        _burst(target.x + target.w / 2, target.y + target.h / 2);
+        _targets.removeAt(j);
+        remove = true;
+      }
+      if (remove) {
+        _shots.removeAt(i);
+      }
+    }
+
+    if (!_dead) {
+      for (final target in _targets) {
+        if (_overlapsShip(target)) {
+          _damage();
+          break;
+        }
+      }
+    }
+    if (!_dead && _hitsTerrain()) _damage();
+
+    for (var i = _particles.length - 1; i >= 0; i--) {
+      final particle = _particles[i];
+      particle.x += particle.vx * dt;
+      particle.y += particle.vy * dt;
+      particle.life -= dt;
+      if (particle.life <= 0) _particles.removeAt(i);
+    }
+
+    _spawnIn -= dt;
+    if (_spawnIn <= 0 && _targets.length < 4 && !_dead) {
+      final kind = _random.nextInt(4) == 0 ? 1 : 0;
+      _spawnTarget((_w + 4 * _scale).toDouble(), null, kind, kind == 0 ? 1 : 2);
+      _spawnIn = math.max(0.45, 1.2 - _level * 0.08);
+    }
+  }
+
+  void _drawHud(PanelCanvas c) {
+    if (_w < 40) {
+      PixelFont.tiny.draw(c, '$_lives', 0, 0, _ink);
+    } else {
+      for (var i = 0; i < _lives; i++) {
+        _drawImpactBitmap(c, _impactLife, i * 6, 1, 1, _ink);
+      }
+      PixelFont.tiny.draw(c, _level.toString().padLeft(2, '0'), _w ~/ 2 - 4, 0, dim(_ink, 0.8));
+    }
+    final score = _w >= 48 ? _score.toString().padLeft(5, '0') : (_score % 1000).toString().padLeft(3, '0');
+    final x = math.max(_w < 40 ? 5 : 22, _w - PixelFont.tiny.textWidth(score));
+    PixelFont.tiny.draw(c, score, x, 0, _ink);
+  }
+
+  void _drawTerrain(PanelCanvas c) {
+    for (var x = 0; x < _w; x++) {
+      final top = _terrainTop(x);
+      for (var y = top; y < _h; y++) {
+        if (y == top) {
+          c.set(x, y, _ink);
+        } else if (y == _h - 1) {
+          c.set(x, y, dim(_ink, 0.65));
+        } else if ((x + y) % 3 == 0) {
+          c.set(x, y, dim(_ink, 0.35));
+        }
+      }
+    }
+  }
+
+  void _drawGameOver(PanelCanvas c) {
+    c.clear();
+    final font = PixelFont.fitting(_h ~/ 2);
+    font.drawCentered(c, 'GAME OVER', _ink, y: 0);
+    font.drawCentered(c, '$_score', dim(_ink, 0.75), y: font.h + 1);
+  }
+
+  @override
+  void draw(PanelCanvas c, double t, double dt) {
+    tick(t);
+    if (_dead) {
+      _drawGameOver(c);
+      if (autoRestart(true, t)) _reset();
+      return;
+    }
+    _update(dt);
+    c.clear();
+    _drawHud(c);
+    _drawTerrain(c);
+    for (final target in _targets) {
+      final bitmap = target.kind == 0
+          ? ((target.phase * 4).floor().isEven ? _impactRockA : _impactRockB)
+          : _impactEnemy;
+      _drawImpactBitmap(c, bitmap, target.x.round(), target.y.round(), _scale, _ink);
+    }
+    for (final shot in _shots) {
+      c.fillRect(shot.x.round(), shot.y.round(), 2 * _scale, _scale, _ink);
+    }
+    for (final particle in _particles) {
+      c.set(particle.x.round(), particle.y.round(), particle.life > 0.15 ? _ink : dim(_ink, 0.55));
+    }
+    if (_invincible <= 0 || (_invincible * 10).floor().isEven) {
+      _drawImpactBitmap(c, _impactShip, _shipX, _shipY.round(), _scale, _ink);
+      if ((t * 8).floor().isEven) c.fillRect(_shipX - _scale, _shipY.round() + 2 * _scale, _scale, _scale, dim(_ink, 0.65));
+    }
+  }
+}
+
 /// Tetris. On wide panels the well lies on its side (pieces fall to the right).
 /// left/right (or up/down when sideways) move, action rotates, down drops.
 class TetrisScene extends GameScene {

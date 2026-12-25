@@ -47,7 +47,6 @@ final List<SceneEntry> sceneCatalog = [
   SceneEntry('Pikachu', 'Effects', () => PikachuScene()),
   SceneEntry('Cityscape', 'Effects', () => CityscapeScene()),
   SceneEntry('Plane', 'Effects', () => PlaneScene()),
-  SceneEntry('Space Invaders', 'Effects', () => SpaceInvadersScene()),
   SceneEntry('Text effects', 'Text', () => TextFxScene()),
   SceneEntry('Ticker', 'Text', () => TickerScene()),
   SceneEntry('Icon parade', 'Text', () => IconParadeScene()),
@@ -60,6 +59,7 @@ final List<SceneEntry> sceneCatalog = [
   SceneEntry('Pong', 'Games', () => PongScene(), interactive: true),
   SceneEntry('Breakout', 'Games', () => BreakoutScene(), interactive: true),
   SceneEntry('Flappy', 'Games', () => FlappyScene(), interactive: true),
+  SceneEntry('Space Impact', 'Games', () => SpaceImpactScene(), interactive: true),
   SceneEntry('Tetris', 'Games', () => TetrisScene(), interactive: true),
   SceneEntry('Slots', 'Games', () => SlotsScene(), interactive: true),
 ];

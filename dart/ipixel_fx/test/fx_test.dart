@@ -228,6 +228,75 @@ void main() {
     expect(canvas.rgbBytes, initial);
   });
 
+  test('Space Impact replaces Space Invaders as an interactive sidescroller', () {
+    expect(sceneCatalog.where((entry) => entry.name == 'Space Invaders'), isEmpty);
+    final entry = sceneCatalog.singleWhere((entry) => entry.name == 'Space Impact');
+    expect(entry.group, 'Games');
+    expect(entry.interactive, isTrue);
+    expect(entry.create(), isA<SpaceImpactScene>());
+    expect(entry.create().loopDuration, isNull);
+    expect(sceneCatalog, hasLength(53));
+    expect(sceneCatalog.where((entry) => entry.group == 'Games'), hasLength(7));
+  });
+
+  test('Space Impact draws a HUD, left ship, right targets, and terrain', () {
+    final scene = SpaceImpactScene(random: math.Random(0))..init(64, 16);
+    final canvas = PanelCanvas(64, 16);
+    scene.draw(canvas, 0, 0);
+    expect(scene.lives, 3);
+    expect(scene.score, 0);
+    expect(scene.targets, hasLength(2));
+    expect(Iterable.generate(64, (x) => canvas.get(x, 0)).any((color) => color != 0), isTrue);
+    expect(Iterable.generate(64, (x) => canvas.get(x, 15)).every((color) => color != 0), isTrue);
+    expect(Iterable.generate(64 * 16, (i) => (i % 64, i ~/ 64))
+        .any((p) => p.$1 < 12 && p.$2 >= 5 && canvas.get(p.$1, p.$2) != 0), isTrue);
+    expect(Iterable.generate(64 * 16, (i) => (i % 64, i ~/ 64))
+        .any((p) => p.$1 > 32 && p.$2 >= 5 && p.$2 < 14 && canvas.get(p.$1, p.$2) != 0), isTrue);
+  });
+
+  test('Space Impact moves, shoots, scores, and resets', () {
+    final scene = SpaceImpactScene(random: math.Random(0))..init(64, 16);
+    final canvas = PanelCanvas(64, 16);
+    final initialY = scene.shipY;
+    scene.onInput(SceneInput.up);
+    expect(scene.shipY, lessThan(initialY));
+    scene.onInput(SceneInput.down);
+    expect(scene.shipY, initialY);
+    scene.onInput(SceneInput.action);
+    expect(scene.shotCount, 1);
+    for (var frame = 1; frame <= 20; frame++) {
+      scene.draw(canvas, frame / 15, 1 / 15);
+    }
+    expect(scene.score, greaterThan(0));
+    scene.onInput(SceneInput.back);
+    expect(scene.score, 0);
+    expect(scene.lives, 3);
+    expect(scene.shipY, initialY);
+    expect(scene.shotCount, 0);
+    expect(scene.targets, hasLength(2));
+  });
+
+  test('Space Impact collisions cost lives', () {
+    final scene = SpaceImpactScene(random: math.Random(0))..init(64, 16);
+    final canvas = PanelCanvas(64, 16);
+    for (var frame = 1; frame <= 55; frame++) {
+      scene.onInput(SceneInput.left);
+      scene.draw(canvas, frame / 15, 1 / 15);
+    }
+    expect(scene.lives, lessThan(3));
+  });
+
+  test('Space Impact autoplay aims and fires', () {
+    final scene = SpaceImpactScene(random: math.Random(1))..init(64, 16);
+    final canvas = PanelCanvas(64, 16);
+    scene.setParam('auto', true);
+    for (var frame = 0; frame <= 30; frame++) {
+      scene.draw(canvas, frame / 15, frame == 0 ? 0 : 1 / 15);
+    }
+    expect(scene.score, greaterThan(0));
+    expect(scene.lives, greaterThan(0));
+  });
+
   test('Slots is registered as an interactive game', () {
     final entry = sceneCatalog.singleWhere((e) => e.name == 'Slots');
     expect(entry.group, 'Games');
