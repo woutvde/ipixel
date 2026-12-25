@@ -146,7 +146,6 @@ void main() {
       PikachuScene(),
       CityscapeScene(),
       PlaneScene(),
-      SpaceInvadersScene(),
     ];
     for (final scene in scenes) {
       final gif = await recordSceneGif(scene, 64, 16);
@@ -189,7 +188,6 @@ void main() {
       'Pikachu',
       'Cityscape',
       'Plane',
-      'Space Invaders',
     ]);
     for (final entry in loopable) {
       final scene = entry.create();

@@ -21,7 +21,7 @@ the official phone app, or turn one into a small **improvised display** for your
 | | GUI | CLI |
 |---|:-:|:-:|
 | Scan & connect (no pairing); keeps running in the background on Android (optional) | ✅ | ✅ |
-| **Fun**: 53 live scenes rendered by the app and streamed at up to 9 fps: clocks (digital, analog, binary, date), Pomodoro timer, stopwatch, countdown-to-date, plasma / fire / matrix / rainbow / starfield / warp / sparkle / bouncing balls / Game of Life / lava lamp, text effects (rainbow, typewriter, wave, fire…), ticker, icon parade, 10 ready-made signs (ON AIR, OPEN, DND…), system monitor, progress bar, status icons, and 6 games (Snake, Pong, Breakout, Flappy, Tetris, Slots) with keyboard (arrows/WASD) or on-screen controls, auto-players, speed and brightness controls | ✅ | – |
+| **Fun**: 53 live scenes rendered by the app and streamed at up to 9 fps: clocks (digital, analog, binary, date), Pomodoro timer, stopwatch, countdown-to-date, plasma / fire / matrix / rainbow / starfield / warp / sparkle / bouncing balls / Game of Life / lava lamp, text effects (rainbow, typewriter, wave, fire…), ticker, icon parade, 10 ready-made signs (ON AIR, OPEN, DND…), system monitor, progress bar, status icons, and 7 games (Snake, Pong, Breakout, Flappy, Space Impact, Tetris, Slots) with keyboard (arrows/WASD) or on-screen controls, auto-players, speed and brightness controls | ✅ | – |
 | Text programs the panel plays by itself: 9 firmware animations, alignment, 8 gradient presets, speed, 16/32 px | ✅ | ✅ |
 | Images and animated GIFs (rescaled to the panel) | ✅ | ✅ |
 | **Draw**: pixel-art editor, live on the panel (pen, eraser, mirrors), storable as a program | ✅ | – |

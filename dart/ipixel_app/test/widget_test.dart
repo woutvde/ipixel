@@ -400,6 +400,26 @@ void main() {
     }
   });
 
+  testWidgets('Space Impact offers sidescroller movement and shooting controls', (tester) async {
+    final session = await pumpFunPage(tester);
+    try {
+      await selectFunScene(tester, session, 'Games', 'Space Impact', 'Space Impact');
+      expect(find.byType(ColorRow), findsNothing);
+      expect(find.widgetWithText(FilterChip, 'Auto-play'), findsOneWidget);
+      expect(find.text('Up/down or W/S = move · Space = shoot · Esc = reset · idle 3 s = auto-play'), findsOneWidget);
+      final scene = session.player.scene as SpaceImpactScene;
+      final initialY = scene.shipY;
+      await tester.tap(find.byIcon(Icons.keyboard_arrow_up));
+      await tester.pump();
+      expect(scene.shipY, lessThan(initialY));
+      await tester.tap(find.byIcon(Icons.circle_outlined));
+      await tester.pump();
+      expect(scene.shotCount, 1);
+    } finally {
+      await disposeFunPage(tester, session);
+    }
+  });
+
   testWidgets('pomodoro timer does not offer game autoplay', (tester) async {
     final session = await pumpFunPage(tester);
     try {
