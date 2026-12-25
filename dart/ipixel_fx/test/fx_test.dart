@@ -239,7 +239,7 @@ void main() {
     expect(sceneCatalog.where((entry) => entry.group == 'Games'), hasLength(7));
   });
 
-  test('Space Impact draws a HUD, left ship, right targets, and terrain', () {
+  test('Space Impact keeps the score readout and terrain out of the play area', () {
     final scene = SpaceImpactScene(random: math.Random(0))..init(64, 16);
     final canvas = PanelCanvas(64, 16);
     scene.draw(canvas, 0, 0);
@@ -247,7 +247,10 @@ void main() {
     expect(scene.score, 0);
     expect(scene.targets, hasLength(2));
     expect(Iterable.generate(64, (x) => canvas.get(x, 0)).any((color) => color != 0), isTrue);
-    expect(Iterable.generate(64, (x) => canvas.get(x, 15)).every((color) => color != 0), isTrue);
+    expect(Iterable.generate(64, (x) => canvas.get(x, 15)).every((color) => color == 0), isTrue);
+    expect(Iterable.generate(64 * 6, (i) => (i % 64, i ~/ 64))
+        .where((p) => p.$1 >= 40)
+        .every((p) => canvas.get(p.$1, p.$2) == 0), isTrue);
     expect(Iterable.generate(64 * 16, (i) => (i % 64, i ~/ 64))
         .any((p) => p.$1 < 12 && p.$2 >= 5 && canvas.get(p.$1, p.$2) != 0), isTrue);
     expect(Iterable.generate(64 * 16, (i) => (i % 64, i ~/ 64))
@@ -276,6 +279,21 @@ void main() {
     expect(scene.targets, hasLength(2));
   });
 
+  test('Space Impact uses the bottom rows without terrain damage', () {
+    final scene = SpaceImpactScene(random: math.Random(0))..init(64, 16);
+    final canvas = PanelCanvas(64, 16);
+    for (var i = 0; i < 20; i++) {
+      scene.onInput(SceneInput.down);
+    }
+    expect(scene.shipY, greaterThan(10));
+    for (var frame = 1; frame <= 5; frame++) {
+      scene.onInput(SceneInput.left);
+      scene.draw(canvas, frame / 15, 1 / 15);
+    }
+    expect(scene.shipY, greaterThan(10));
+    expect(scene.lives, 3);
+  });
+
   test('Space Impact collisions cost lives', () {
     final scene = SpaceImpactScene(random: math.Random(0))..init(64, 16);
     final canvas = PanelCanvas(64, 16);
@@ -295,6 +313,24 @@ void main() {
     }
     expect(scene.score, greaterThan(0));
     expect(scene.lives, greaterThan(0));
+  });
+
+  test('Space Impact targets stay inside the expanded play area', () {
+    for (final size in [(64, 16), (32, 32), (16, 16), (128, 32)]) {
+      final scene = SpaceImpactScene(random: math.Random(1))..init(size.$1, size.$2);
+      final canvas = PanelCanvas(size.$1, size.$2);
+      scene.setParam('auto', true);
+      final minY = size.$2 >= 24 ? 7 : 6;
+      final targetH = size.$1 >= 96 && size.$2 >= 24 ? 10 : 5;
+      final maxY = size.$2 - targetH;
+      for (var frame = 0; frame <= 400; frame++) {
+        scene.draw(canvas, frame / 15, frame == 0 ? 0 : 1 / 15);
+        for (final target in scene.targets) {
+          expect(target.$2, greaterThanOrEqualTo(minY), reason: '${size.$1}x${size.$2} frame $frame');
+          expect(target.$2, lessThanOrEqualTo(maxY), reason: '${size.$1}x${size.$2} frame $frame');
+        }
+      }
+    }
   });
 
   test('Slots is registered as an interactive game', () {
