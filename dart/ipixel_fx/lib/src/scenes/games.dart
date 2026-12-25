@@ -522,7 +522,7 @@ class SpaceImpactScene extends GameScene {
   SpaceImpactScene({math.Random? random}) : _random = random ?? rng;
 
   late int _w, _h;
-  double _shipY = 0, _cooldown = 0, _invincible = 0, _spawnIn = 0, _terrainOffset = 0;
+  double _shipY = 0, _cooldown = 0, _invincible = 0, _spawnIn = 0;
   final _shots = <_ImpactShot>[];
   final _targets = <_ImpactTarget>[];
   final _particles = <_ImpactParticle>[];
@@ -545,12 +545,11 @@ class SpaceImpactScene extends GameScene {
   int get _shipH => 5 * _scale;
   int get _targetH => 5 * _scale;
   int get _hudH => _h >= 24 ? 7 : 6;
-  int get _terrainBase => _h >= 24 ? 3 : 2;
   int get _shipX => math.max(1, _w ~/ 12);
   double get _shipMinY => _hudH.toDouble();
-  double get _shipMaxY => math.max(_shipMinY, (_h - _shipH - 1).toDouble());
+  double get _shipMaxY => math.max(_shipMinY, (_h - _shipH).toDouble());
   double get _centerY => ((_shipMinY + _shipMaxY) / 2).round().toDouble();
-  double get _targetMaxY => math.max(_hudH, _h - _terrainBase - _targetH - 1).toDouble();
+  double get _targetMaxY => math.max(_hudH, _h - _targetH).toDouble();
 
   @override
   void init(int width, int height) {
@@ -565,7 +564,6 @@ class SpaceImpactScene extends GameScene {
     _cooldown = 0;
     _invincible = 0;
     _spawnIn = 1.4;
-    _terrainOffset = 0;
     _score = 0;
     _lives = 3;
     _level = 1;
@@ -644,20 +642,6 @@ class SpaceImpactScene extends GameScene {
       target.y < _shipY + _shipH &&
       target.y + target.h > _shipY;
 
-  int _terrainTop(int x) {
-    final world = x + _terrainOffset;
-    final amplitude = (_h >= 24 ? 2 : 1) * _scale;
-    final wave = math.sin(world * 0.16) * amplitude + math.sin(world * 0.053 + 1.7) * amplitude;
-    return (_h - _terrainBase + wave).round().clamp(_hudH + _shipH + 1, _h - 1);
-  }
-
-  bool _hitsTerrain() {
-    for (var x = _shipX; x < _shipX + _shipW; x++) {
-      if (_shipY + _shipH - 1 >= _terrainTop(x)) return true;
-    }
-    return false;
-  }
-
   void _autoPlay(double dt) {
     final ahead = _targets.where((target) => target.x + target.w >= _shipX).toList()
       ..sort((a, b) => a.x.compareTo(b.x));
@@ -667,25 +651,20 @@ class SpaceImpactScene extends GameScene {
       targetY = target.y + (target.h - _shipH) / 2;
       _fire();
     }
-    var safeMax = _shipMaxY;
-    for (var x = _shipX; x < _shipX + _shipW; x++) {
-      safeMax = math.min(safeMax, (_terrainTop(x) - _shipH - 1).toDouble());
-    }
-    targetY = targetY.clamp(_shipMinY, math.max(_shipMinY, safeMax));
+    targetY = targetY.clamp(_shipMinY, _shipMaxY);
     _shipY = (_shipY + (targetY - _shipY).clamp(-dt * 16, dt * 16)).clamp(_shipMinY, _shipMaxY);
   }
 
   void _update(double dt) {
     _cooldown = math.max(0.0, _cooldown - dt);
     _invincible = math.max(0.0, _invincible - dt);
-    _terrainOffset += dt * (7 + _level);
     if (autoPilot) _autoPlay(dt);
 
     for (final target in _targets) {
       final speed = target.kind == 0 ? 9 + _level * 1.2 : 6 + _level;
       target.x -= speed * dt;
       target.phase += dt;
-      target.y = target.baseY + math.sin(target.phase * 2.4) * target.drift;
+      target.y = (target.baseY + math.sin(target.phase * 2.4) * target.drift).clamp(_hudH.toDouble(), _targetMaxY);
     }
     _targets.removeWhere((target) => target.x + target.w < 0);
 
@@ -720,7 +699,6 @@ class SpaceImpactScene extends GameScene {
         }
       }
     }
-    if (!_dead && _hitsTerrain()) _damage();
 
     for (var i = _particles.length - 1; i >= 0; i--) {
       final particle = _particles[i];
@@ -747,31 +725,12 @@ class SpaceImpactScene extends GameScene {
       }
       PixelFont.tiny.draw(c, _level.toString().padLeft(2, '0'), _w ~/ 2 - 4, 0, dim(_ink, 0.8));
     }
-    final score = _w >= 48 ? _score.toString().padLeft(5, '0') : (_score % 1000).toString().padLeft(3, '0');
-    final x = math.max(_w < 40 ? 5 : 22, _w - PixelFont.tiny.textWidth(score));
-    PixelFont.tiny.draw(c, score, x, 0, _ink);
-  }
-
-  void _drawTerrain(PanelCanvas c) {
-    for (var x = 0; x < _w; x++) {
-      final top = _terrainTop(x);
-      for (var y = top; y < _h; y++) {
-        if (y == top) {
-          c.set(x, y, _ink);
-        } else if (y == _h - 1) {
-          c.set(x, y, dim(_ink, 0.65));
-        } else if ((x + y) % 3 == 0) {
-          c.set(x, y, dim(_ink, 0.35));
-        }
-      }
-    }
   }
 
   void _drawGameOver(PanelCanvas c) {
     c.clear();
     final font = PixelFont.fitting(_h ~/ 2);
     font.drawCentered(c, 'GAME OVER', _ink, y: 0);
-    font.drawCentered(c, '$_score', dim(_ink, 0.75), y: font.h + 1);
   }
 
   @override
@@ -785,7 +744,6 @@ class SpaceImpactScene extends GameScene {
     _update(dt);
     c.clear();
     _drawHud(c);
-    _drawTerrain(c);
     for (final target in _targets) {
       final bitmap = target.kind == 0
           ? ((target.phase * 4).floor().isEven ? _impactRockA : _impactRockB)
